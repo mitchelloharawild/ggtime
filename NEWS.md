@@ -1,3 +1,10 @@
+# ggtime (development version)
+
+## New features
+
+* Added `vignette("time-arrangements")`, showing how scales and coordinates are
+  combined to arrange time as ragged, justified, offset, and aligned plots (#42).
+
 # ggtime 1.2.0
 
 ## New features
