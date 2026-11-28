@@ -5,8 +5,10 @@ of 14 min on win-builder (r-devel-windows). The slowest tests are now skipped
 on CRAN, which cuts the test time by about two thirds.
 
 The second submission had a NOTE on r-devel-linux-x86_64-debian-gcc for the
-`geom_time_line` examples taking 5.0s. Some of its examples are now wrapped in
-`\donttest{}` to reduce the run time.
+`geom_time_line` examples taking 5.0s, and the third had the same NOTE for
+`geom_candlestick` (6.2s) and `coord_calendar` (5.3s). The slower examples of
+these and `stat_summary_time` are now wrapped in `\donttest{}`. Locally, no
+example now takes more than 2.2s.
 
 ## Test environments
 * local ubuntu 24.04 install, R 4.6.2
@@ -30,3 +32,9 @@ All 8 reverse dependencies (fable.bayesRecon, fable.intermittent, fabletools,
 feasts, fpp3, icomb, iNZightTS, mixtime) were checked against the CRAN and
 development versions of ggtime. All pass R CMD check with both, so none have
 changed to worse.
+
+The incoming pretest reported an example ERROR for fable.bayesRecon, which is a
+false positive: its examples call `library(fable.intermittent)`, and the error
+is "there is no package called 'fable.intermittent'". fable.intermittent was
+not installed on the check machine. fable.bayesRecon passes on all CRAN check
+flavours and with this version of ggtime.

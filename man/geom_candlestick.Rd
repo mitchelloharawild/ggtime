@@ -246,6 +246,7 @@ prices <- data.frame(
 ggplot(prices, aes(time, price)) +
   geom_candlestick(granule = mixtime::days(1L))
 
+\donttest{
 # `granule` accepts a bare granule of the axis's own calendar
 ggplot(prices, aes(time, price)) +
   geom_candlestick(granule = hour(6L))
@@ -297,6 +298,7 @@ ggplot(
   )
 ) +
   geom_candlestick(granule = mixtime::cal_isoweek$week(1L))
+}
 
 }
 \section{Aesthetics}{

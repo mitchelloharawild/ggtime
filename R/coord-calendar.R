@@ -128,6 +128,7 @@ utils::globalVariables(c("day", "week", "month", "quarter"))
 #'   mixtime::year(Time) == mixtime::year(2015L),
 #'   Sensor == "Birrarung Marr"
 #' )
+#' \donttest{
 #' ggplot(pedestrian_2015, aes(x = Time, y = Count, color = Sensor)) +
 #'   geom_line() +
 #'   coord_calendar(rows = month(1L), cols = NULL) +
@@ -139,6 +140,7 @@ utils::globalVariables(c("day", "week", "month", "quarter"))
 #'     legend.position = "bottom",
 #'     axis.text.y = element_blank(), axis.ticks.y = element_blank()
 #'   )
+#' }
 #'
 #' @importFrom gtable gtable_col gtable_row
 #' @export

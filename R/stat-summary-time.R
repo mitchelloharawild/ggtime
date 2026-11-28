@@ -87,6 +87,7 @@
 #'   geom_line(alpha = 0.3) +
 #'   stat_summary_time(granule = month(1L), fun = mean, geom = "point")
 #'
+#' \donttest{
 #' # Summarise the available values, and highlight incomplete months
 #' ggplot(daily, aes(date, value)) +
 #'   stat_summary_time(
@@ -106,6 +107,7 @@
 #'     granule = day(1L), chronon = hour(1L), geom = "pointrange",
 #'     fun = median, fun.min = min, fun.max = max
 #'   )
+#' }
 #'
 #' @export
 stat_summary_time <- function(
