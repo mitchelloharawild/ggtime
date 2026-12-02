@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="530" viewBox="0 0 760 530" role="img" aria-labelledby="t d" color="#231f20">
-<title id="t">Breaking and justifying sunspot cycles like lines of text</title>
+<title id="t">Breaking and justifying sunspot loops like lines of text</title>
 <desc id="d">A long line of text under a sunspot series is broken at each trough into ragged lines, then stretched into justified lines.</desc>
 <rect width="760" height="530" fill="#fff"/>
 <defs>
@@ -120,6 +120,6 @@
 <line x1="100" y1="124" x2="100" y2="168" stroke="#231f20" stroke-width="1.5" marker-end="url(#mOne)"/>
 <text x="112.0" y="150.0" font-size="12" text-anchor="start" font-weight="400" font-family="Arial, sans-serif" fill="#231f20" >break at each trough: coord_loop(loops = troughs)</text>
 <line x1="275" y1="370" x2="465" y2="370" stroke="#231f20" stroke-width="1.5" marker-end="url(#mOne)"/>
-<text x="370.0" y="340.0" font-size="12" text-anchor="middle" font-weight="400" font-family="Arial, sans-serif" fill="#231f20" >stretch to justify cycles:</text>
+<text x="370.0" y="340.0" font-size="12" text-anchor="middle" font-weight="400" font-family="Arial, sans-serif" fill="#231f20" >stretch to justify loops:</text>
 <text x="370.0" y="358.0" font-size="12" text-anchor="middle" font-weight="400" font-family="Arial, sans-serif" fill="#231f20" >transform_warp(troughs)</text>
 </svg>

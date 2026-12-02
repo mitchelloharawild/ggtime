@@ -22,11 +22,13 @@ knitr::opts_chunk$set(
 )
 ```
 
-Many time series have patterns that repeat, but not always over the same length of time. Sunspot numbers rise and fall in *cycles* lasting between nine and fourteen years. Lynx populations peak about every ten years, energy demand follows the sun, and animals migrate with the seasons. Business and economic cycles vary in length too. *Seasonal* patterns repeat over calendar granules such as days and years, and these also vary in length: months have 28 to 31 days, leap years have an extra day, and daylight saving gives some days 23 or 25 hours.
+Many time series have *cycles*: patterns that repeat, but not always over the same length of time. Sunspot numbers rise and fall in cycles lasting between nine and fourteen years. Lynx populations peak about every ten years, energy demand follows the sun, and animals migrate with the seasons. Business and economic cycles vary in length too.
 
-Looping a time series draws each repetition over the last, so that their shapes can be compared. The length of each repetition is often found from a linear time plot or an autocorrelation plot, but the *shape* of each cycle is rarely compared. This is because repetitions of different lengths don't line up, and the misalignment builds up with each loop.
+*Seasons* are regular cycles that repeat over calendar granules such as days and years, and these also vary in length: months have 28 to 31 days, leap years have an extra day, and daylight saving gives some days 23 or 25 hours. *Other cycles* are aperiodic, like the sunspot, lynx and business cycles above.
 
-This vignette has two jobs. The first three sections are how-to guides: they show how to loop time, how to make the repetitions the same width, and how to line up days across clock changes. The last section explains how the choices fit together, and when to make each one. You can read the how-to sections without it.
+Looping a time series draws each loop over the last, so that the shapes of its cycles can be compared. The length of each cycle is often found from a linear time plot or an autocorrelation plot, but the *shape* of each cycle is rarely compared. This is because cycles of different lengths don't line up, and the misalignment builds up with each loop.
+
+This vignette has two jobs. The first three sections are how-to guides: they show how to loop time, how to make the loops the same width, and how to line up days across clock changes. The last section explains how the choices fit together, and when to make each one. You can read the how-to sections without it.
 
 You'll need some familiarity with `coord_loop()` and `scale_x_mixtime()`, which are documented on their help pages.
 
@@ -65,23 +67,23 @@ sunspot_plot +
   labs(title = "Looped every 11 years", x = "Time since start of loop")
 ```
 
-The peaks are scattered, because eleven years is only the average length. Instead, we can give the troughs to `loops`, so that each loop starts a new cycle. Adding `transform_warp()` to the scale then stretches or compresses the cycles to the same width.
+The peaks are scattered, because eleven years is only the average length. Instead, we can give the troughs to `loops`, so that each loop starts a new cycle. Adding `transform_warp()` to the scale then stretches or compresses the loops to the same width.
 
-```{r sunspot-loop, fig.alt = c("Ragged sunspot cycles, which start together and end between 9 and 14 years later.", "Justified sunspot cycles, all stretched to the same width. The strongest cycles peak before the middle of the panel.")}
+```{r sunspot-loop, fig.alt = c("Ragged sunspot loops, which start together and end between 9 and 14 years later.", "Justified sunspot loops, all stretched to the same width. The strongest cycles peak before the middle of the panel.")}
 ragged <- sunspot_plot +
   labs(title = "Ragged", x = "Time since trough") +
   scale_x_mixtime(time_breaks = years(4L))
 justified <- sunspot_plot +
-  labs(title = "Justified", x = "Proportion of cycle") +
+  labs(title = "Justified", x = "Proportion of loop") +
   scale_x_mixtime(transform = transform_warp(troughs))
 
 ragged + coord_loop(loops = troughs)
 justified + coord_loop(loops = troughs)
 ```
 
-The loops can also be drawn around a circle with `coord_radial()`. Shorter ragged cycles stop before completing the circle, while justified cycles all go around exactly once.
+The loops can also be drawn around a circle with `coord_radial()`. Shorter ragged loops stop before completing the circle, while justified loops all go around exactly once.
 
-```{r sunspot-radial, fig.width = 4.2, fig.height = 3.8, fig.alt = c("Ragged sunspot cycles in radial coordinates, where short cycles stop before completing the circle.", "Justified sunspot cycles in radial coordinates, where every cycle completes the circle.")}
+```{r sunspot-radial, fig.width = 4.2, fig.height = 3.8, fig.alt = c("Ragged sunspot loops in radial coordinates, where short loops stop before completing the circle.", "Justified sunspot loops in radial coordinates, where every loop completes the circle.")}
 ragged + coord_loop(loops = troughs, coord = coord_radial())
 justified + coord_loop(loops = troughs, coord = coord_radial())
 ```
@@ -90,8 +92,8 @@ justified + coord_loop(loops = troughs, coord = coord_radial())
 
 The troughs above were read from the data, so they go to `loops`. Calendar granules such as months and years don't need to be found. Give them to `time_loops` instead, as in `coord_loop(time_loops = years(1L))`. In general:
 
-* use `loops` when the repetitions are cycles that you find in the data, and
-* use `time_loops` when they follow the calendar.
+* use `loops` for other cycles, whose loops you find in the data, and
+* use `time_loops` for seasons, whose loops follow the calendar.
 
 The lynx trapped each year in Canada also rise and fall in cycles of about ten years. We'll loop from each trough.
 
@@ -106,19 +108,19 @@ lynx_plot <- tibble(
   geom_time_line()
 ```
 
-```{r lynx-loop, fig.alt = c("Line chart of lynx trappings per year, with eleven peaks about a decade apart.", "Justified lynx cycles, all stretched to the same width. Every cycle rises quickly to a peak a little before the middle, and then falls more slowly.")}
+```{r lynx-loop, fig.alt = c("Line chart of lynx trappings per year, with eleven peaks about a decade apart.", "Justified lynx loops, all stretched to the same width. Every cycle rises quickly to a peak a little before the middle, and then falls more slowly.")}
 lynx_plot + labs(title = "Linear")
 lynx_plot +
   scale_x_mixtime(transform = transform_warp(lynx_troughs)) +
   coord_loop(loops = lynx_troughs) +
-  labs(title = "Justified", x = "Proportion of cycle")
+  labs(title = "Justified", x = "Proportion of loop")
 ```
 
-Once the cycles have the same width, they have a common shape: a quick rise to a peak, and a slow fall. This shape is hard to see on the linear plot, where each cycle has a different length.
+Once the loops have the same width, the cycles have a common shape: a quick rise to a peak, and a slow fall. This shape is hard to see on the linear plot, where each cycle has a different length.
 
-## How to lay cycles out as a calendar
+## How to lay loops out as a calendar
 
-A calendar gives each loop its own row. It uses less space than overlaid loops, so it suits long series with lots of fine detail. Read it across, from left to right and from the top to the bottom, to look for anomalies and special days. Read it down, from one row to the next, to compare the shape of each season.
+A calendar gives each loop its own row. It uses less space than overlaid loops, so it suits long series with lots of fine detail. Read it across, from left to right and from the top to the bottom, to look for anomalies and special days. Read it down, from one row to the next, to compare the shape of the cycles in each row.
 
 `coord_calendar()` loops time as `coord_loop()` does, and then separates the loops into rows (and columns). Here is the average daily electricity demand in Victoria in the first four months of 2013, with a row for each month.
 
@@ -225,10 +227,9 @@ Which of these is right depends on what drives the pattern. Commuters follow the
 
 ## Describing visual time arrangements
 
-In each of the scenarios above, different ways of transforming and arranging time support different analysis perspectives and questions. In this section, we introduce the conceptual vocabulary of 
-ragged vs justified alignment, and offset vs aligned cycles, to describing these layouts in terms of time-aware grammar components, and explain some general principles of when to use different arrangements.
+In each of the scenarios above, different ways of transforming and arranging time support different analysis perspectives and questions. In this section, we introduce the conceptual vocabulary of ragged vs justified alignment, and offset vs aligned loops, to describe these layouts in terms of time-aware grammar components, and explain some general principles of when to use different arrangements.
 
-Like lines of text, cycles can be left *ragged* or *justified* to a common width. Looping adds the line breaks, and warping stretches each line to fit. Ragged axes show the time since the start of each cycle, and justified axes show the proportion of the cycle.
+Like lines of text, loops can be left *ragged* or *justified* to a common width. Looping adds the line breaks, and warping stretches each line to fit. Ragged axes show the time since the start of each loop, and justified axes show the proportion of the loop.
 
 ```{r text-alignment, echo = FALSE, out.width = "100%", fig.alt = "A long line of text under the sunspot series is broken at each trough, giving ragged lines of different lengths. The lines are then stretched to a common width, giving justified lines."}
 knitr::include_graphics("text-alignment.svg")
@@ -253,21 +254,25 @@ Any scale can be combined with any coordinates. None of the four has a function 
 
 When a day is 23 hours long, ragged and offset are two views of the same thing. If the loop is a fixed 24 hours (the Brisbane example), a shift appears in everything after the change: the plot is offset. If the loop follows local days (the Melbourne example), the short day also ends early: the plot is ragged. Aligned plots avoid both by measuring local time.
 
-### Seasonal and cyclical patterns
+### Cycles, seasons and loops
 
-The words ragged and justified describe how a plot looks. A separate pair of words describes the pattern in the data.
+The words ragged and justified describe how a plot looks. A separate set of words describes the pattern in the data, and the arrangement that reveals it.
 
-* A **seasonal** pattern repeats over a granule of the calendar, such as days, months or years. You loop it with `time_loops`.
-* A **cyclical** pattern repeats at some other, irregular interval, such as sunspots, lynx and business cycles. You loop it with `loops`, using the times found from the data.
+* A **cycle** is a pattern in the data that repeats.
+  * A **season** is a regular cycle, which repeats over a granule of the calendar such as days, months or years. You loop it with `time_loops`.
+  * **Other cycles** are aperiodic, repeating at an irregular interval, such as sunspots, lynx and business cycles. You loop them with `loops`, using the times found from the data.
+* A **loop** is a graphical arrangement, not a pattern in the data. Looping cuts time into loops, which are drawn over each other, around a circle or in rows.
 
-So the sunspot plots are ragged and justified *cyclical* plots, while the electricity demand calendars are ragged and justified *seasonal* plots. When the repetitions are all the same length, warping changes nothing, and ragged and justified plots are the same.
+Cycles can differ in shape, such as the height of their peaks, and in length. Whether a loop is useful depends on the length of the cycles, and on how the loops are arranged. One loop can show several cycles, such as a 24-month loop of a 12-month season, which shows two.
+
+So the sunspot plots loop other cycles, while the electricity demand calendars loop seasons, and either can be ragged or justified. When the loops are all the same length, warping changes nothing, and ragged and justified plots are the same.
 
 A linear arrangement is an ordinary time plot. Drawn on the absolute clock it is an absolute time plot, and on the local clock it is a local time plot.
 
 ### When to choose each
 
-* **Ragged** when the length of each repetition is itself of interest, such as in menstrual cycles, or when a pattern repeats at the same distance from the start (such as daily events in a month).
-* **Justified** when you want to compare the *shape* of repetitions that differ in length, such as sunspots, lynx and other predator and prey cycles, or the day and night cycle.
+* **Ragged** when the length of each cycle is itself of interest, such as in menstrual cycles, or when a pattern repeats at the same distance from the start (such as daily events in a month).
+* **Justified** when you want to compare the *shape* of cycles that differ in length, such as sunspots, lynx and other predator and prey cycles, or the day and night cycle.
 * **Aligned** when behaviour follows the clock, as with commuting and daily routines.
 * **Offset**, or absolute time, when behaviour follows the sun or a physical process, as with animals.
 
@@ -277,16 +282,29 @@ The ggplot2 coordinates `coord_polar()` and `coord_radial()` are periodic, so th
 
 ### Where a loop starts
 
-The start of a loop is a choice that can hide a pattern. A plot of days of the week that starts on a Sunday splits the weekend between the two ends, and a plot of months that starts in January splits the northern winter. ggtime doesn't yet let you change the start of a calendar cycle (see [issue #28](https://github.com/mitchelloharawild/ggtime/issues/28)). With `loops`, you choose where each cycle starts.
+The start of a loop is a choice that can hide a pattern. A plot of days of the week that starts on a Sunday splits the weekend between the two ends, and a plot of months that starts in January splits the northern winter. ggtime doesn't yet let you change the start of a calendar loop (see [issue #28](https://github.com/mitchelloharawild/ggtime/issues/28)). With `loops`, you choose where each loop starts.
 
 ### Looping to discover periods
 
 A loop doesn't need to be right to be useful. If you don't know how long a cycle is, you can loop at a guess, as with the eleven years above. The way that cycles are *mis*aligned shows how regular they are, and so you can try another guess, or use the times of the troughs. Each of the plots in this vignette stays valid as the arguments change, so it is safe to try variations.
 
+Not every loop is useful. A loop is useless when its length doesn't line up with a cycle that is worth finding. The daily electricity demand from the calendar has a weekly season. Loops of seven days mostly share a shape, with a dip at the weekend. Loops of six or eight days are a day out each time, so the dip moves across the panel and the lines have no common shape. A loop of fourteen days also lines up, and shows two cycles.
+
+```{r loop-lengths, fig.alt = c("Daily electricity demand looped every 6 days. The lines cross each other and have no common shape.", "Daily electricity demand looped every 7 days. Most of the lines dip together for two days, and then rise.", "Daily electricity demand looped every 8 days. The lines cross each other and have no common shape.", "Daily electricity demand looped every 14 days. Most of the lines dip together twice, once in each week of the loop.")}
+demand_plot <- ggplot(daily_demand, aes(Time, Demand)) +
+  geom_time_line(alpha = 0.5) +
+  labs(x = "Day of loop")
+
+demand_plot + coord_loop(time_loops = days(6L)) + labs(title = "Looped every 6 days")
+demand_plot + coord_loop(time_loops = days(7L)) + labs(title = "Looped every 7 days")
+demand_plot + coord_loop(time_loops = days(8L)) + labs(title = "Looped every 8 days")
+demand_plot + coord_loop(time_loops = days(14L)) + labs(title = "Looped every 14 days")
+```
+
 <details>
 <summary>When the calendar day is the wrong loop</summary>
 
-Not all repeating patterns follow the calendar. Tides, for example, are driven by the moon, and a lunar day is about 50 minutes longer than a calendar day. Looping hourly sea level data over calendar days misaligns the pattern, and the tidal peaks drift later each day. The loops should instead follow the tide, such as from one high tide to the next, which is about 12.4 hours, rather than the 24 hours of a calendar day. You can give the time of each high tide to `loops`.
+Not all cycles follow the calendar. Tides, for example, are driven by the moon, and a lunar day is about 50 minutes longer than a calendar day. Looping hourly sea level data over calendar days misaligns the pattern, and the tidal peaks drift later each day. The loops should instead follow the tide, such as from one high tide to the next, which is about 12.4 hours, rather than the 24 hours of a calendar day. You can give the time of each high tide to `loops`.
 
 </details>
 
