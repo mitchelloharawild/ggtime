@@ -46,7 +46,17 @@ theme_set(theme_minimal())
 Sunspots are dark spots on the sun that become more and less common about every eleven years. We'll look at eight cycles from 1766 to 1855, each starting from a trough.
 
 ```{r sunspot-data}
-troughs <- year(c(1766L, 1775L, 1784L, 1798L, 1810L, 1823L, 1833L, 1843L, 1856L))
+troughs <- year(c(
+  1766L,
+  1775L,
+  1784L,
+  1798L,
+  1810L,
+  1823L,
+  1833L,
+  1843L,
+  1856L
+))
 
 sunspots <- tibble(
   Year = year(1766:1855),
@@ -98,7 +108,20 @@ The troughs above were read from the data, so they go to `loops`. Calendar granu
 The lynx trapped each year in Canada also rise and fall in cycles of about ten years. We'll loop from each trough.
 
 ```{r lynx-data}
-lynx_troughs <- year(c(1821L, 1832L, 1842L, 1852L, 1861L, 1869L, 1879L, 1889L, 1898L, 1908L, 1919L, 1929L))
+lynx_troughs <- year(c(
+  1821L,
+  1832L,
+  1842L,
+  1852L,
+  1861L,
+  1869L,
+  1879L,
+  1889L,
+  1898L,
+  1908L,
+  1919L,
+  1929L
+))
 
 lynx_plot <- tibble(
   Year = year(1822:1928),
@@ -133,7 +156,11 @@ daily_demand <- tsibbledata::vic_elec |>
   mutate(Time = mixtime(Date))
 
 # Warp points must reach beyond the data on both sides
-month_starts <- yearmonth(seq(as.Date("2012-12-01"), as.Date("2013-06-01"), by = "month"))
+month_starts <- yearmonth(seq(
+  as.Date("2012-12-01"),
+  as.Date("2013-06-01"),
+  by = "month"
+))
 
 calendar_plot <- ggplot(daily_demand, aes(Time, Demand)) +
   geom_time_line() +
@@ -166,7 +193,8 @@ People follow local time, but clocks can change. Daylight saving starts in Melbo
 station <- tsibble::pedestrian |>
   filter(
     Sensor == "Southern Cross Station",
-    Date >= "2015-09-13", Date <= "2015-10-26",
+    Date >= "2015-09-13",
+    Date <= "2015-10-26",
     day_of_week(Date) %in% c("Sun", "Mon")
   ) |>
   mutate(
@@ -178,7 +206,10 @@ station <- tsibble::pedestrian |>
     )
   )
 
-station_plot <- ggplot(station, aes(Time, Count, colour = Clocks, group = Date)) +
+station_plot <- ggplot(
+  station,
+  aes(Time, Count, colour = Clocks, group = Date)
+) +
   geom_time_line() +
   facet_wrap(vars(weekdays(Date)), ncol = 1, scales = "free_y") +
   scale_colour_manual(
@@ -194,7 +225,7 @@ station_plot <- ggplot(station, aes(Time, Count, colour = Clocks, group = Date))
 
 We'd like to loop over days, but how long is a day? Without daylight saving, every day is 24 hours long. To see what happens if we ignore it, we can set the `time_chronon` of the scale to use `"Australia/Brisbane"` time. Brisbane shares Melbourne's standard time (UTC+10) but never changes its clocks.
 
-```{r station-offset, fig.width = 7.6, fig.height = 4.4, out.width = "100%", fig.alt = "Pedestrian counts looped over days in Brisbane. The Mondays have the same two rush hour peaks, but after the clocks change (blue) they are an hour earlier than before (grey)."}
+```{r station-absolute, fig.width = 7.6, fig.height = 4.4, out.width = "100%", fig.alt = "Pedestrian counts looped over days in Brisbane. The Mondays have the same two rush hour peaks, but after the clocks change (blue) they are an hour earlier than before (grey)."}
 station_plot +
   scale_x_mixtime(
     time_chronon = hour(1L, tz = "Australia/Brisbane")
@@ -202,7 +233,7 @@ station_plot +
   coord_loop(time_loops = days(1L))
 ```
 
-The pattern is **offset** once daylight saving starts. Commuters arrive at the same time each Monday on Melbourne's clocks, but after the change (blue) their rush hours appear an hour earlier on this scale. Sundays are less regular, so the offset is harder to see.
+Measured in absolute time, Melbourne's days are **ragged**: the day the clocks change is only 23 hours long. These loops are a fixed 24 hours, so the missing hour shifts everything after it. Commuters arrive at the same time each Monday on Melbourne's clocks, but after the change (blue) their rush hours appear an hour earlier on this scale. Sundays are less regular, so the shift is harder to see.
 
 Without a `time_chronon`, the scale uses the time zone of the data. Our data is in Melbourne time, so `days(1L)` now loops from midnight to midnight in Melbourne. If the data were stored in UTC, the Mondays would still be misaligned.
 
@@ -215,19 +246,19 @@ This aligns the Mondays, but not the Sunday when clocks change (orange). Its loo
 
 To fix this, we change the scale rather than the loop. A `time_chronon` without a time zone (`tz = NA`) measures *local* time, as shown on the clock.
 
-```{r station-aligned, fig.width = 7.6, fig.height = 4.4, out.width = "100%", fig.alt = "Pedestrian counts looped over days in local time. The Mondays and Sundays line up, with a dashed line between 2am and 3am on the Sunday when clocks change (orange)."}
+```{r station-local, fig.width = 7.6, fig.height = 4.4, out.width = "100%", fig.alt = "Pedestrian counts looped over days in local time. The Mondays and Sundays line up, with a dashed line between 2am and 3am on the Sunday when clocks change (orange)."}
 station_plot +
   scale_x_mixtime(time_chronon = hour(1L, tz = NA)) +
   coord_loop(time_loops = days(1L))
 ```
 
-Every day now has 24 hours on the clock, so all of the days are **aligned**. The skipped hour is drawn as a dashed line.
+Every day now has 24 hours on the clock, so all of the days are **justified**: local time gives each day the same width, as warping does for the sunspot cycles. The skipped hour is drawn as a dashed line.
 
-Which of these is right depends on what drives the pattern. Commuters follow the clock, so aligned is the better view of them. Animal activity follows the sun and doesn't shift when clocks change, so absolute time is better. Electricity demand may follow sunset, which varies by location even within a time zone. Retail sales by hour of day, across stores in a large country, differ by the time zone of each store.
+Which of these is right depends on what drives the pattern. Commuters follow the clock, so the justified local time view is better for them. Animal activity follows the sun and doesn't shift when clocks change, so the ragged absolute time view is better. Electricity demand may follow sunset, which varies by location even within a time zone. Retail sales by hour of day, across stores in a large country, differ by the time zone of each store.
 
 ## Describing visual time arrangements
 
-In each of the scenarios above, different ways of transforming and arranging time support different analysis perspectives and questions. In this section, we introduce the conceptual vocabulary of ragged vs justified alignment, and offset vs aligned loops, to describe these layouts in terms of time-aware grammar components, and explain some general principles of when to use different arrangements.
+In each of the scenarios above, different ways of transforming and arranging time support different analysis perspectives and questions. In this section, we introduce the conceptual vocabulary of ragged vs justified loops to describe these layouts in terms of time-aware grammar components, and explain some general principles of when to use different arrangements.
 
 Like lines of text, loops can be left *ragged* or *justified* to a common width. Looping adds the line breaks, and warping stretches each line to fit. Ragged axes show the time since the start of each loop, and justified axes show the proportion of the loop.
 
@@ -235,27 +266,23 @@ Like lines of text, loops can be left *ragged* or *justified* to a common width.
 knitr::include_graphics("text-alignment.svg")
 ```
 
-A word is sometimes split across two lines with a hyphen, and a line that crosses the end of a loop is cut in the same way. Similarly, `coord_loop()` ends one piece <!-- this needs refinement as to what a piece means---> at the end of its loop, and continues the rest at the start of the next loop.
+A word is sometimes split across two lines with a hyphen, and a line that crosses the end of a loop is cut in the same way. Similarly, `coord_loop()` can cut a geometry across loops.
 
-The four names describe two different choices. Each is made in a different component of the plot, so you can make them independently.
+Ragged and justified describe the shape of the loops: whether loops of different lengths keep their own lengths, or are stretched to a common width. The scale can justify loops in two ways, so you can choose each independently. The scale's `transform` can warp time with `transform_warp()`, stretching each loop to the same width. The scale's `time_chronon` can measure local time (`tz = NA`), giving every day 24 hours on the clock. With the identity transform and absolute time, loops of different lengths stay ragged.
 
-| Choice | Made in | One option | The other option |
-|---|---|---|---|
-| How loops of unequal length are reconciled | The scale's `transform` | **Ragged**: the identity, so a short loop ends early | **Justified**: `transform_warp()`, so each loop is stretched to the same width |
-| Which clock is used to measure time | The scale's `time_chronon` | **Offset**: absolute time, so after a clock change the whole pattern is shifted | **Aligned**: local time (`tz = NA`), so the clock reads the same each day |
+A second choice, how time is laid out, is independent of this. It is made in the coordinates: along a line (`coord_cartesian()`), in overlaid loops (`coord_loop()`), around a circle (`coord_loop(coord = coord_radial())`), or in rows (`coord_calendar()`).
 
-A third choice, how time is laid out, is independent of both. It is made in the coordinates: along a line (`coord_cartesian()`), in overlaid loops (`coord_loop()`), around a circle (`coord_loop(coord = coord_radial())`), or in rows (`coord_calendar()`).
-
-```{r recap, echo = FALSE, out.width = "85%", fig.align = "center", fig.alt = "A grid of small sketched plots. The rows are Cartesian, looped Cartesian, looped radial, and calendar coordinates. The columns are identity and warped transformations, which give ragged and justified arrangements, then absolute and local time zones, which give offset and aligned arrangements."}
+```{r recap, echo = FALSE, out.width = "85%", fig.align = "center", fig.alt = "A grid of small sketched plots. The rows are Cartesian, looped Cartesian, looped radial, and calendar coordinates. The columns are identity and warped transformations, which give ragged and justified arrangements, then absolute and local time zones, which also give ragged and justified arrangements."}
 knitr::include_graphics("design-matrix.svg")
 ```
 
-Any scale can be combined with any coordinates. None of the four has a function of its own. Each is what you get by combining the scale and the coordinates, and so the choices can be made one at a time, and the plot checked after each change. Moving from a ragged plot to a justified one, for example, changes one argument.
+Any scale can be combined with any coordinates. Neither ragged nor justified has a function of its own. Each is what you get by combining the scale and the coordinates, and so the choices can be made one at a time, and the plot checked after each change. Moving from a ragged plot to a justified one, for example, changes one argument.
 
-When a day is 23 hours long, ragged and offset are two views of the same thing. If the loop is a fixed 24 hours (the Brisbane example), a shift appears in everything after the change: the plot is offset. If the loop follows local days (the Melbourne example), the short day also ends early: the plot is ragged. Aligned plots avoid both by measuring local time.
+When a day is 23 hours long, absolute time makes the days ragged, however the loops are cut. If the loop is a fixed 24 hours (the Brisbane example), the missing hour shifts everything after the change. If the loop follows local days (the Melbourne example), the short day ends early. Measuring local time justifies the days in both cases.
 
 ### Cycles, seasons and loops
 
+<!-- TODO: outlink cycle to mixtime -->
 The words ragged and justified describe how a plot looks. A separate set of words describes the pattern in the data, and the arrangement that reveals it.
 
 * A **cycle** is a pattern in the data that repeats.
@@ -271,14 +298,8 @@ A linear arrangement is an ordinary time plot. Drawn on the absolute clock it is
 
 ### When to choose each
 
-* **Ragged** when the length of each cycle is itself of interest, such as in menstrual cycles, or when a pattern repeats at the same distance from the start (such as daily events in a month).
-* **Justified** when you want to compare the *shape* of cycles that differ in length, such as sunspots, lynx and other predator and prey cycles, or the day and night cycle.
-* **Aligned** when behaviour follows the clock, as with commuting and daily routines.
-* **Offset**, or absolute time, when behaviour follows the sun or a physical process, as with animals.
-
-### Why loops are cartesian
-
-The ggplot2 coordinates `coord_polar()` and `coord_radial()` are periodic, so the end of December connects to the start of January. <!-- Studies of how well people read radial charts, such as Waldner et al. (2019), suggest that they are read less well than linear charts. --> This is the same problem that pie charts have compared to bar charts. `coord_loop()` instead loops a cartesian coordinate system by default. It cuts a line at the end of its loop and continues it at the start of the next, which gives the connection without the circle.
+* **Ragged** when the length of each cycle is itself of interest, such as in menstrual cycles, or when a pattern repeats at the same distance from the start (such as daily events in a month). Use absolute time when behaviour follows the sun or a physical process rather than the clock, as with animals.
+* **Justified** when you want to compare the *shape* of cycles that differ in length, such as sunspots, lynx and other predator and prey cycles, or the day and night cycle. Use local time when behaviour follows the clock, as with commuting and daily routines.
 
 ### Where a loop starts
 
@@ -295,10 +316,21 @@ demand_plot <- ggplot(daily_demand, aes(Time, Demand)) +
   geom_time_line(alpha = 0.5) +
   labs(x = "Day of loop")
 
-demand_plot + coord_loop(time_loops = days(6L)) + labs(title = "Looped every 6 days")
-demand_plot + coord_loop(time_loops = days(7L)) + labs(title = "Looped every 7 days")
-demand_plot + coord_loop(time_loops = days(8L)) + labs(title = "Looped every 8 days")
-demand_plot + coord_loop(time_loops = days(14L)) + labs(title = "Looped every 14 days")
+demand_plot +
+  coord_loop(time_loops = days(6L)) +
+  labs(title = "Looped every 6 days")
+demand_plot +
+  coord_loop(time_loops = days(7L)) +
+  labs(title = "Looped every 7 days")
+demand_plot +
+  coord_loop(time_loops = weeks(1L)) +
+  labs(title = "Looped over 1 week")
+# demand_plot +
+#   coord_loop(time_loops = days(8L)) +
+#   labs(title = "Looped every 8 days")
+demand_plot +
+  coord_loop(time_loops = days(14L)) +
+  labs(title = "Looped every 14 days")
 ```
 
 <details>

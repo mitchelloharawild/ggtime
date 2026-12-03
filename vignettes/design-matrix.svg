@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="88.9mm" height="60.6mm" viewBox="0 0 88.9 60.6" role="img" aria-labelledby="t d" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif">
 <title id="t">Design matrix of ggtime coordinates and scales</title>
-<desc id="d">Matrix of plots. Rows: coord_cartesian (linear), and coord_loop cartesian, coord_loop radial and coord_calendar (looped). Columns: identity transform, transform_warp, absolute time and local time. For looped coordinates these give ragged, justified, offset and aligned loops.</desc>
+<desc id="d">Matrix of plots. Rows: coord_cartesian (linear), and coord_loop cartesian, coord_loop radial and coord_calendar (looped). Columns: identity transform, transform_warp, absolute time and local time. For looped coordinates these give ragged, justified, ragged and justified loops.</desc>
 <rect width="88.9" height="60.6" fill="#fff"/>
 <text x="40.55" y="3.30" fill="#231f20" text-anchor="middle" font-size="2.6" font-weight="bold">Scale: transform</text>
 <text x="72.75" y="3.30" fill="#231f20" text-anchor="middle" font-size="2.6" font-weight="bold">Scale: time zone</text>
@@ -35,6 +35,6 @@
 <text x="3.60" y="38.20" fill="#231f20" text-anchor="middle" font-size="2.6" font-weight="bold" transform="rotate(-90 3.60 38.20)">Looped</text>
 <text x="32.90" y="59.40" fill="#231f20" text-anchor="middle" font-size="2.6" font-style="italic">ragged</text>
 <text x="48.20" y="59.40" fill="#231f20" text-anchor="middle" font-size="2.6" font-style="italic">justified</text>
-<text x="65.10" y="59.40" fill="#231f20" text-anchor="middle" font-size="2.6" font-style="italic">offset</text>
-<text x="80.40" y="59.40" fill="#231f20" text-anchor="middle" font-size="2.6" font-style="italic">aligned</text>
+<text x="65.10" y="59.40" fill="#231f20" text-anchor="middle" font-size="2.6" font-style="italic">ragged</text>
+<text x="80.40" y="59.40" fill="#231f20" text-anchor="middle" font-size="2.6" font-style="italic">justified</text>
 </svg>
