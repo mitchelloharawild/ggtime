@@ -256,6 +256,31 @@ Every day now has 24 hours on the clock, so all of the days are **justified**: l
 
 Which of these is right depends on what drives the pattern. Commuters follow the clock, so the justified local time view is better for them. Animal activity follows the sun and doesn't shift when clocks change, so the ragged absolute time view is better. Electricity demand may follow sunset, which varies by location even within a time zone. Retail sales by hour of day, across stores in a large country, differ by the time zone of each store.
 
+### Looping to find repeating patterns
+
+If you don't know how long a cycle is, you can loop at a guess, as with the eleven years above. Each of the plots in this vignette stays valid as the arguments change, so it is safe to try variations.
+
+The daily electricity demand from the calendar has a weekly season. Loops of seven days mostly share a shape, with a dip at the weekend. To specify loops of seven days that start on Monday use `weeks(1L)`. Under loops of six days the dip moves across the panel and the lines have no common shape. A loop of fourteen days also lines up, showing two 7-day cycles.
+
+```{r loop-lengths, fig.alt = c("Daily electricity demand looped every 6 days. The lines cross each other and have no common shape.", "Daily electricity demand looped every 7 days. Most of the lines dip together for two days, and then rise.", "Daily electricity demand looped every 8 days. The lines cross each other and have no common shape.", "Daily electricity demand looped every 14 days. Most of the lines dip together twice, once in each week of the loop.")}
+demand_plot <- ggplot(daily_demand, aes(Time, Demand)) +
+  geom_time_line(alpha = 0.5) +
+  labs(x = "Day of loop")
+
+demand_plot +
+  coord_loop(time_loops = days(7L)) +
+  labs(title = "Looped every 7 days")
+demand_plot +
+  coord_loop(time_loops = weeks(1L)) +
+  labs(title = "Looped over 1 week")
+demand_plot +
+  coord_loop(time_loops = days(6L)) +
+  labs(title = "Looped every 6 days")
+demand_plot +
+  coord_loop(time_loops = days(14L)) +
+  labs(title = "Looped every 14 days")
+```
+
 ## Describing visual time arrangements
 
 In each of the scenarios above, different ways of transforming and arranging time support different analysis perspectives and questions. In this section, we introduce the conceptual vocabulary of ragged vs justified loops to describe these layouts in terms of time-aware grammar components, and explain some general principles of when to use different arrangements.
@@ -283,11 +308,11 @@ When a day is 23 hours long, absolute time makes the days ragged, however the lo
 ### Cycles, seasons and loops
 
 <!-- TODO: outlink cycle to mixtime -->
-The words ragged and justified describe how a plot looks. A separate set of words describes the pattern in the data, and the arrangement that reveals it.
+The words ragged and justified describe how a plot looks. A separate set of words describes the pattern in the data, and the arrangements of time.
 
 * A **cycle** is a pattern in the data that repeats.
   * A **season** is a regular cycle, which repeats over a granule of the calendar such as days, months or years. You loop it with `time_loops`.
-  * **Other cycles** are aperiodic, repeating at an irregular interval, such as sunspots, lynx and business cycles. You loop them with `loops`, using the times found from the data.
+  * **other cycles** are aperiodic, repeating at an irregular interval, such as sunspots, lynx and business cycles. You loop them with `loops`, using the times found from the data.
 * A **loop** is a graphical arrangement, not a pattern in the data. Looping cuts time into loops, which are drawn over each other, around a circle or in rows.
 
 Cycles can differ in shape, such as the height of their peaks, and in length. Whether a loop is useful depends on the length of the cycles, and on how the loops are arranged. One loop can show several cycles, such as a 24-month loop of a 12-month season, which shows two.
@@ -300,45 +325,6 @@ A linear arrangement is an ordinary time plot. Drawn on the absolute clock it is
 
 * **Ragged** when the length of each cycle is itself of interest, such as in menstrual cycles, or when a pattern repeats at the same distance from the start (such as daily events in a month). Use absolute time when behaviour follows the sun or a physical process rather than the clock, as with animals.
 * **Justified** when you want to compare the *shape* of cycles that differ in length, such as sunspots, lynx and other predator and prey cycles, or the day and night cycle. Use local time when behaviour follows the clock, as with commuting and daily routines.
-
-### Where a loop starts
-
-The start of a loop is a choice that can hide a pattern. A plot of days of the week that starts on a Sunday splits the weekend between the two ends, and a plot of months that starts in January splits the northern winter. ggtime doesn't yet let you change the start of a calendar loop (see [issue #28](https://github.com/mitchelloharawild/ggtime/issues/28)). With `loops`, you choose where each loop starts.
-
-### Looping to discover periods
-
-A loop doesn't need to be right to be useful. If you don't know how long a cycle is, you can loop at a guess, as with the eleven years above. The way that cycles are *mis*aligned shows how regular they are, and so you can try another guess, or use the times of the troughs. Each of the plots in this vignette stays valid as the arguments change, so it is safe to try variations.
-
-Not every loop is useful. A loop is useless when its length doesn't line up with a cycle that is worth finding. The daily electricity demand from the calendar has a weekly season. Loops of seven days mostly share a shape, with a dip at the weekend. Loops of six or eight days are a day out each time, so the dip moves across the panel and the lines have no common shape. A loop of fourteen days also lines up, and shows two cycles.
-
-```{r loop-lengths, fig.alt = c("Daily electricity demand looped every 6 days. The lines cross each other and have no common shape.", "Daily electricity demand looped every 7 days. Most of the lines dip together for two days, and then rise.", "Daily electricity demand looped every 8 days. The lines cross each other and have no common shape.", "Daily electricity demand looped every 14 days. Most of the lines dip together twice, once in each week of the loop.")}
-demand_plot <- ggplot(daily_demand, aes(Time, Demand)) +
-  geom_time_line(alpha = 0.5) +
-  labs(x = "Day of loop")
-
-demand_plot +
-  coord_loop(time_loops = days(6L)) +
-  labs(title = "Looped every 6 days")
-demand_plot +
-  coord_loop(time_loops = days(7L)) +
-  labs(title = "Looped every 7 days")
-demand_plot +
-  coord_loop(time_loops = weeks(1L)) +
-  labs(title = "Looped over 1 week")
-# demand_plot +
-#   coord_loop(time_loops = days(8L)) +
-#   labs(title = "Looped every 8 days")
-demand_plot +
-  coord_loop(time_loops = days(14L)) +
-  labs(title = "Looped every 14 days")
-```
-
-<details>
-<summary>When the calendar day is the wrong loop</summary>
-
-Not all cycles follow the calendar. Tides, for example, are driven by the moon, and a lunar day is about 50 minutes longer than a calendar day. Looping hourly sea level data over calendar days misaligns the pattern, and the tidal peaks drift later each day. The loops should instead follow the tide, such as from one high tide to the next, which is about 12.4 hours, rather than the 24 hours of a calendar day. You can give the time of each high tide to `loops`.
-
-</details>
 
 ## References
 
