@@ -111,7 +111,7 @@ lynx_plot <- tibble(
   geom_time_line()
 ```
 
-```{r lynx-loop, fig.alt = c("Line chart of lynx trappings per year, with eleven peaks about a decade apart.", "Justified lynx loops, all stretched to the same width. Every cycle rises quickly to a peak a little before the middle, and then falls more slowly.")}
+```{r lynx-loop, fig.alt = c("Line chart of lynx trappings per year, with eleven peaks about a decade apart.", "Justified lynx loops, all stretched to the same width. Most cycles rise slowly to a peak past the middle, and then fall more quickly.")}
 lynx_plot + labs(title = "Linear")
 lynx_plot +
   scale_x_mixtime(transform = transform_warp(lynx_troughs)) +
@@ -119,7 +119,7 @@ lynx_plot +
   labs(title = "Justified", x = "Proportion of loop")
 ```
 
-Once the loops have the same width, the cycles have a common shape: a quick rise to a peak, and a slow fall. This shape is hard to see on the linear plot, where each cycle has a different length.
+Once the loops have the same width, the cycles have a common shape: a slow rise to a peak, and a quick fall. This shape is hard to see on the linear plot, where each cycle has a different length.
 
 ## How to loop over calendar granules
 
@@ -147,9 +147,9 @@ calendar_plot <- ggplot(daily_demand, aes(Time, Demand)) +
   theme(axis.text.y = element_blank(), axis.text.x = element_blank())
 ```
 
-The months have different numbers of days, so the rows of a calendar are ragged: February ends early. To make every month fill its row, warp the scale to the start of each month.
+The months have different numbers of days, so the rows of a calendar are ragged: February and April end early. To make every month fill its row, warp the scale to the start of each month.
 
-```{r calendar, fig.alt = c("A calendar of daily electricity demand with a row for each of four months. The February row is shorter than the others.", "The same calendar with the scale warped to the start of each month. Every row is the same width, with February stretched to fill it.")}
+```{r calendar, fig.alt = c("A calendar of daily electricity demand with a row for each of four months. The February and April rows are shorter than the others.", "The same calendar with the scale warped to the start of each month. Every row is the same width, with February and April stretched to fill it.")}
 calendar_plot +
   coord_calendar(rows = month(1L), cols = NULL, panes = NULL, cells = NULL) +
   labs(title = "Ragged", x = "Day of month")
@@ -159,7 +159,7 @@ calendar_plot +
   labs(title = "Justified", x = "Proportion of month")
 ```
 
-In the ragged calendar, a position in each row is the same day of the month, so events on a particular date (such as bills due on the 15th) line up from row to row. In the justified calendar, a position is the same proportion of the month, so events relative to the end of the month (such as the last day) line up instead. Which is better depends on what you are looking for.
+In the ragged calendar, a position in each row is the same day of the month, so events on a particular date (such as bills due on the 15th) line up from row to row. In the justified calendar, a position is the same proportion of the month, so events that happen part-way through the month in proportion (such as its midpoint) line up instead. Which is better depends on what you are looking for.
 
 The axis labels of a warped calendar don't yet show positions within a month, so we have left them out here.
 
@@ -242,7 +242,7 @@ If you don't know how long a cycle is, you can loop at a guess, as with the elev
 
 The daily electricity demand from the calendar has a weekly season. Loops of seven days mostly share a shape, with a dip at the weekend. To specify loops of seven days that start on Monday use `weeks(1L)`. Under loops of six days the dip moves across the panel and the lines have no common shape. A loop of fourteen days also lines up, showing two 7-day cycles.
 
-```{r loop-lengths, fig.alt = c("Daily electricity demand looped every 6 days. The lines cross each other and have no common shape.", "Daily electricity demand looped every 7 days. Most of the lines dip together for two days, and then rise.", "Daily electricity demand looped every 8 days. The lines cross each other and have no common shape.", "Daily electricity demand looped every 14 days. Most of the lines dip together twice, once in each week of the loop.")}
+```{r loop-lengths, fig.alt = c("Daily electricity demand looped every 7 days. Most of the lines dip together for two days, and then rise.", "Daily electricity demand looped over weeks starting on Monday. Most of the lines dip together on Saturday and Sunday.", "Daily electricity demand looped every 6 days. The lines cross each other and have no common shape.", "Daily electricity demand looped every 14 days. Most of the lines dip together twice, once in each week of the loop.")}
 demand_plot <- ggplot(daily_demand, aes(Time, Demand)) +
   geom_time_line(alpha = 0.5) +
   labs(x = "Day of loop")
