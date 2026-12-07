@@ -121,7 +121,7 @@ lynx_plot +
 
 Once the loops have the same width, the cycles have a common shape: a quick rise to a peak, and a slow fall. This shape is hard to see on the linear plot, where each cycle has a different length.
 
-## How to lay loops out as a calendar
+## How to loop over calendar granules
 
 A calendar gives each loop its own row. It uses less space than overlaid loops, so it suits long series with lots of fine detail. Read it across, from left to right and from the top to the bottom, to look for anomalies and special days. Read it down, from one row to the next, to compare the shape of the cycles in each row.
 
