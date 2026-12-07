@@ -5,6 +5,12 @@
 * Added `vignette("time-arrangements")`, showing how scales and coordinates are
   combined to arrange time as ragged, justified, offset, and aligned plots (#42).
 
+## Improvements
+
+* Minor breaks are no longer drawn by default for discrete time when every time
+  point has a break, such as the months of a monthly `gg_season()` plot
+  (tidyverts/feasts#167). Set `minor_breaks` or `time_minor_breaks` to draw them.
+
 ## Bug fixes
 
 * `gg_season()` and `gg_subseries()` now order facets by the levels of factor

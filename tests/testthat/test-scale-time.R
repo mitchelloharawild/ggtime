@@ -554,3 +554,34 @@ test_that("invalid time_chronon are informative errors", {
     "value was passed to a"
   )
 })
+
+test_that("discrete time with a break for every time point has no minor breaks", {
+  minor_breaks <- function(...) {
+    df <- data.frame(x = mixtime::yearquarter(200:207), y = 1:8)
+    p <- ggplot2::ggplot(df, ggplot2::aes(x, y)) +
+      ggplot2::geom_line() +
+      scale_x_mixtime(...)
+    ggplot2::ggplot_build(p)$layout$panel_params[[1]]$x$minor_breaks
+  }
+  quarters <- mixtime::yearquarter(200:207)
+
+  expect_length(minor_breaks(breaks = quarters), 0)
+  # Breaks which skip time points keep their minor breaks
+  expect_gt(length(minor_breaks(breaks = quarters[c(1, 3, 5, 7)])), 0)
+  # As do those which are asked for
+  expect_gt(length(minor_breaks(breaks = quarters, minor_breaks = quarters)), 0)
+})
+
+test_that("gg_season() has no minor breaks between consecutive time points", {
+  data <- tsibble::as_tsibble(AirPassengers)
+  p <- gg_season(data, value)
+  params <- ggplot2::ggplot_build(p)$layout$panel_params[[1]]
+  expect_length(params$x$minor_breaks, 0)
+
+  for (p in list(
+    p + ggplot2::guides(x = guide_axis_mixtime(minor.ticks = TRUE)),
+    gg_season(data, value, polar = TRUE)
+  )) {
+    expect_no_error(ggplot2::ggplotGrob(p))
+  }
+})

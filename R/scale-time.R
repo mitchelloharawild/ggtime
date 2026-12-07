@@ -1020,6 +1020,23 @@ ScaleContinuousMixtime <- ggproto(
     out
   },
 
+  # Minor breaks fall halfway between breaks, which adds nothing when every
+  # time point of discrete time already has a break of its own.
+  get_breaks_minor = function(
+    self,
+    n = 2,
+    b = self$break_positions(),
+    limits = self$get_limits()
+  ) {
+    if (is_waiver(self$minor_breaks) && isTRUE(self$time_discrete)) {
+      steps <- diff(sort(b[is.finite(b)]))
+      if (length(steps) > 0L && all(abs(steps - 1) < 1e-6)) {
+        return(NULL)
+      }
+    }
+    ggproto_parent(ScaleContinuous, self)$get_breaks_minor(n, b, limits)
+  },
+
   # The granule that labels name, `NULL` for the scale's common chronon.
   label_granule = function(self, breaks = self$get_breaks()) {
     granule <- self$time_breaks
