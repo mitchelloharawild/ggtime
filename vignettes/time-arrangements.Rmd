@@ -163,7 +163,7 @@ In the ragged calendar, a position in each row is the same day of the month, so 
 
 The axis labels of a warped calendar don't yet show positions within a month, so we have left them out here.
 
-A calendar has some advantages over a grid of facets. Lines are connected across rows, rather than being broken at the end of each facet, so geometries that span a boundary (such as `geom_smooth()`) are drawn correctly. The layout is also dense, like reading a book printed with one very long line.
+A calendar has some advantages over a grid of facets. Lines are connected across rows, rather than being broken at the end of each facet, so geometries that span a boundary (such as `geom_smooth()`) are drawn correctly. The layout is also dense, like text wrapped onto the lines of a page.
 
 ## How to line up days across daylight saving changes
 
@@ -265,15 +265,15 @@ demand_plot +
 
 In each of the scenarios above, different ways of transforming and arranging time support different analysis perspectives and questions. In this section, we introduce the conceptual vocabulary of ragged vs justified loops to describe these layouts in terms of time-aware grammar components, and explain some general principles of when to use different arrangements.
 
-Like lines of text, loops can be left *ragged* or *justified* to a common width. Looping adds the line breaks, and warping stretches each line to fit. Ragged axes show the time since the start of each loop, and justified axes show the proportion of the loop.
+We normally look at time in a linear arrangement, which is like reading a book printed with one very long line. Looping adds the line breaks, and like lines of text, the loops can be left *ragged* or *justified* to a common width. Warping stretches each line to fit. Ragged axes show the time since the start of each loop, and warped axes show the proportion of the loop.
 
 ```{r text-alignment, echo = FALSE, out.width = "100%", fig.alt = "A long line of text under the sunspot series is broken at each trough, giving ragged lines of different lengths. The lines are then stretched to a common width, giving justified lines."}
 knitr::include_graphics("text-alignment.svg")
 ```
 
-A word is sometimes split across two lines with a hyphen, and a line that crosses the end of a loop is cut in the same way. Similarly, `coord_loop()` can cut a geometry across loops.
+In text, a word that crosses the end of a line can be split with a hyphen. Similarly, `coord_loop()` cuts a geometry that crosses the end of a loop, and continues it in the next.
 
-Ragged and justified describe the shape of the loops: whether loops of different lengths keep their own lengths, or are stretched to a common width. The scale can justify loops in two ways, so you can choose each independently. The scale's `transform` can warp time with `transform_warp()`, stretching each loop to the same width. The scale's `time_chronon` can measure local time (`tz = NA`), giving every day 24 hours on the clock. With the identity transform and absolute time, loops of different lengths stay ragged.
+Ragged and justified describe the shape of the loops: whether loops of different lengths keep their own lengths, or are stretched to a common width. Two independent choices control this. `transform_warp()` justifies cycles, stretching each loop to the same width. The time zone of the scale's common chronon (`time_chronon`) determines whether time is absolute or civil: local civil time (`tz = NA`) gives every day 24 hours on the clock, which justifies days. With the identity transform and absolute time, loops of different lengths stay ragged.
 
 A second choice, how time is laid out, is independent of this. It is made in the coordinates: along a line (`coord_cartesian()`), in overlaid loops (`coord_loop()`), around a circle (`coord_loop(coord = coord_radial())`), or in rows (`coord_calendar()`).
 
@@ -281,7 +281,7 @@ A second choice, how time is laid out, is independent of this. It is made in the
 knitr::include_graphics("design-matrix.svg")
 ```
 
-Any scale can be combined with any coordinates. Neither ragged nor justified has a function of its own. Each is what you get by combining the scale and the coordinates, and so the choices can be made one at a time, and the plot checked after each change. Moving from a ragged plot to a justified one, for example, changes one argument.
+Any scale can be combined with any coordinates. Neither ragged nor justified has a function of its own, and neither depends on the coordinates. Each follows from the warping and time zone chosen above, so the choices can be made one at a time, and the plot checked after each change. Moving from a ragged plot to a justified one, for example, changes one argument.
 
 When a day is 23 hours long, absolute time makes the days ragged, however the loops are cut. If the loop is a fixed 24 hours (the Brisbane example), the missing hour shifts everything after the change. If the loop follows local days (the Melbourne example), the short day ends early. Measuring local time justifies the days in both cases.
 
@@ -299,11 +299,11 @@ Cycles can differ in shape, such as the height of their peaks, and in length. Wh
 
 So the sunspot plots loop other cycles, while the electricity demand calendars loop seasons, and either can be ragged or justified. When the loops are all the same length, warping changes nothing, and ragged and justified plots are the same.
 
-A linear arrangement is an ordinary time plot. Drawn on the absolute clock it is an absolute time plot, and on the local clock it is a local time plot.
+The choice between absolute and civil time also applies to linear arrangements: an ordinary time plot can be drawn in either, even though it has no loops to justify.
 
 ### When to choose each
 
-* **Ragged** when the length of each cycle is itself of interest, such as in menstrual cycles, or when a pattern repeats at the same distance from the start (such as daily events in a month). Use absolute time when behaviour follows the sun or a physical process rather than the clock, as with animals.
+* **Ragged** when the length of each cycle is itself of interest, such as in menstrual cycles, or when events fall at the same distance from the start of each loop (such as bills due on the same date each month). Use absolute time for physical processes that don't depend on the clock, and solar time when behaviour follows the sun, as with animals.
 * **Justified** when you want to compare the *shape* of cycles that differ in length, such as sunspots, lynx and other predator and prey cycles, or the day and night cycle. Use local time when behaviour follows the clock, as with commuting and daily routines.
 
 ## References
