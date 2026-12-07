@@ -1,5 +1,8 @@
 ---
 title: "Arranging time to reveal repeating patterns"
+author:
+  - "Cynthia Huang"
+  - "Mitchell O'Hara-Wild"
 resource_files:
   - design-matrix.svg
   - text-alignment.svg
@@ -26,7 +29,7 @@ Many time series have *cycles*: patterns that repeat, but not always over the sa
 
 *Seasons* are regular cycles that repeat over calendar granules such as days and years, and these also vary in length: months have 28 to 31 days, leap years have an extra day, and daylight saving gives some days 23 or 25 hours. *Other cycles* are aperiodic, like the sunspot, lynx and business cycles above.
 
-Looping a time series draws each loop over the last, so that the shapes of its cycles can be compared. The length of each cycle is often found from a linear time plot or an autocorrelation plot, but the *shape* of each cycle is rarely compared. This is because cycles of different lengths don't line up, and the misalignment builds up with each loop.
+Looping a time series draws each loop over the last, so that the shapes of its cycles can be compared. The length of each cycle is often found from a linear time plot or an autocorrelation plot, but the *shape* of irregular cycles is rarely compared. This is because cycles of different lengths don't line up, and the misalignment builds up with each loop.
 
 This vignette has two jobs. The first three sections are how-to guides: they show how to loop time, how to make the loops the same width, and how to line up days across clock changes. The last section explains how the choices fit together, and when to make each one. You can read the how-to sections without it.
 
@@ -46,17 +49,7 @@ theme_set(theme_minimal())
 Sunspots are dark spots on the sun that become more and less common about every eleven years. We'll look at eight cycles from 1766 to 1855, each starting from a trough.
 
 ```{r sunspot-data}
-troughs <- year(c(
-  1766L,
-  1775L,
-  1784L,
-  1798L,
-  1810L,
-  1823L,
-  1833L,
-  1843L,
-  1856L
-))
+troughs <- year(c(1766L, 1775L, 1784L, 1798L, 1810L, 1823L, 1833L, 1843L, 1856L))
 
 sunspots <- tibble(
   Year = year(1766:1855),
@@ -108,20 +101,7 @@ The troughs above were read from the data, so they go to `loops`. Calendar granu
 The lynx trapped each year in Canada also rise and fall in cycles of about ten years. We'll loop from each trough.
 
 ```{r lynx-data}
-lynx_troughs <- year(c(
-  1821L,
-  1832L,
-  1842L,
-  1852L,
-  1861L,
-  1869L,
-  1879L,
-  1889L,
-  1898L,
-  1908L,
-  1919L,
-  1929L
-))
+lynx_troughs <- year(c(1821L, 1832L, 1842L, 1852L, 1861L, 1869L, 1879L, 1889L, 1898L, 1908L, 1919L, 1929L))
 
 lynx_plot <- tibble(
   Year = year(1822:1928),
