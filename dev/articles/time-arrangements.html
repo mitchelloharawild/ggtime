@@ -35,7 +35,7 @@
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="../index.html">ggtime</a>
-        <span class="version label label-danger" data-toggle="tooltip" data-placement="bottom" title="In-development version">1.1.1.9000</span>
+        <span class="version label label-danger" data-toggle="tooltip" data-placement="bottom" title="In-development version">1.2.0.9000</span>
       </span>
     </div>
 
@@ -81,6 +81,10 @@
   <div class="col-md-9 contents">
     <div class="page-header toc-ignore">
       <h1 data-toc-skip>Arranging time to reveal repeating patterns</h1>
+                        <h4 data-toc-skip class="author">Cynthia
+Huang</h4>
+                        <h4 data-toc-skip class="author">Mitchell
+O’Hara-Wild</h4>
             
       
       <small class="dont-index">Source: <a href="https://github.com/mitchelloharawild/ggtime/blob/main/vignettes/time-arrangements.Rmd" class="external-link"><code>vignettes/time-arrangements.Rmd</code></a></small>
@@ -90,16 +94,31 @@
 
     
     
-<p>Many time series have patterns that repeat, but not always over the
-same length of time. Sunspot numbers rise and fall in <em>cycles</em>
-lasting between nine and fourteen years. <em>Seasonal</em> patterns
-repeat over common calendar granules such as days and years. These
-granules also vary in length because leap years have an extra day and
-daylight saving gives some days 23 or 25 hours.</p>
-<p>Looping a time series draws each repetition over the last, making
-them easier to compare. When the repetitions vary in length, we also
-need to choose how to line them up. This vignette shows how to make that
-choice with ggtime, and what each choice reveals.</p>
+<p>Many time series have <em>cycles</em>: patterns that repeat, but not
+always over the same length of time. Sunspot numbers rise and fall in
+cycles lasting between nine and fourteen years. Lynx populations peak
+about every ten years, energy demand follows the sun, and animals
+migrate with the seasons. Business and economic cycles vary in length
+too.</p>
+<p><em>Seasons</em> are regular cycles that repeat over calendar
+granules such as days and years, and these also vary in length: months
+have 28 to 31 days, leap years have an extra day, and daylight saving
+gives some days 23 or 25 hours. <em>Other cycles</em> are aperiodic,
+like the sunspot, lynx and business cycles above.</p>
+<p>Looping a time series draws each loop over the last, so that the
+shapes of its cycles can be compared. The length of each cycle is often
+found from a linear time plot or an autocorrelation plot, but the
+<em>shape</em> of irregular cycles is rarely compared. This is because
+cycles of different lengths don’t line up, and the misalignment builds
+up with each loop.</p>
+<p>This vignette has two jobs. The first three sections are how-to
+guides: they show how to loop time, how to make the loops the same
+width, and how to line up days across clock changes. The last section
+explains how the choices fit together, and when to make each one. You
+can read the how-to sections without it.</p>
+<p>You’ll need some familiarity with <code><a href="../reference/coord_loop.html">coord_loop()</a></code> and
+<code><a href="../reference/scale_mixtime.html">scale_x_mixtime()</a></code>, which are documented on their help
+pages.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://pkg.mitchelloharawild.com/ggtime/">ggtime</a></span><span class="op">)</span></span>
@@ -108,7 +127,7 @@ choice with ggtime, and what each choice reveals.</p>
 <span></span>
 <span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/get_theme.html" class="external-link">theme_set</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_minimal</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <div class="section level2">
-<h2 id="cycles-of-different-lengths">Cycles of different lengths<a class="anchor" aria-label="anchor" href="#cycles-of-different-lengths"></a>
+<h2 id="how-to-compare-cycles-of-different-lengths">How to compare cycles of different lengths<a class="anchor" aria-label="anchor" href="#how-to-compare-cycles-of-different-lengths"></a>
 </h2>
 <p>Sunspots are dark spots on the sun that become more and less common
 about every eleven years. We’ll look at eight cycles from 1766 to 1855,
@@ -129,109 +148,353 @@ eleven years with <code><a href="../reference/coord_loop.html">coord_loop()</a><
 <code class="sourceCode R"><span><span class="va">sunspot_plot</span> <span class="op">+</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Linear"</span><span class="op">)</span></span>
 <span><span class="va">sunspot_plot</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="../reference/coord_loop.html">coord_loop</a></span><span class="op">(</span>time_loops <span class="op">=</span> <span class="fu"><a href="https://pkg.mitchelloharawild.com/mixtime/reference/duration_helpers.html" class="external-link">years</a></span><span class="op">(</span><span class="fl">11L</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Looped every 11 years"</span><span class="op">)</span></span></code></pre></div>
+<span>  <span class="fu"><a href="../reference/scale_mixtime.html">scale_x_mixtime</a></span><span class="op">(</span>time_breaks <span class="op">=</span> <span class="fu"><a href="https://pkg.mitchelloharawild.com/mixtime/reference/duration_helpers.html" class="external-link">years</a></span><span class="op">(</span><span class="fl">2L</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Looped every 11 years"</span>, x <span class="op">=</span> <span class="st">"Time since start of loop"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="time-arrangements_files/figure-html/sunspot-fixed-1.png" class="r-plt" alt="Line chart of yearly sunspot numbers, with eight peaks of varying height and spacing." width="49%"><img src="time-arrangements_files/figure-html/sunspot-fixed-2.png" class="r-plt" alt="Sunspot numbers looped every eleven years. The peaks are spread across the whole panel." width="49%"></p>
 <p>The peaks are scattered, because eleven years is only the average
 length. Instead, we can give the troughs to <code>loops</code>, so that
 each loop starts a new cycle. Adding <code><a href="../reference/transform_warp.html">transform_warp()</a></code> to
-the scale then stretches or compresses the cycles to the same width.</p>
+the scale then stretches or compresses the loops to the same width.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ragged</span> <span class="op">&lt;-</span> <span class="va">sunspot_plot</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Ragged"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Ragged"</span>, x <span class="op">=</span> <span class="st">"Time since trough"</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="../reference/scale_mixtime.html">scale_x_mixtime</a></span><span class="op">(</span>time_breaks <span class="op">=</span> <span class="fu"><a href="https://pkg.mitchelloharawild.com/mixtime/reference/duration_helpers.html" class="external-link">years</a></span><span class="op">(</span><span class="fl">4L</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">justified</span> <span class="op">&lt;-</span> <span class="va">sunspot_plot</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Justified"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Justified"</span>, x <span class="op">=</span> <span class="st">"Proportion of loop"</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="../reference/scale_mixtime.html">scale_x_mixtime</a></span><span class="op">(</span>transform <span class="op">=</span> <span class="fu"><a href="../reference/transform_warp.html">transform_warp</a></span><span class="op">(</span><span class="va">troughs</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">ragged</span> <span class="op">+</span> <span class="fu"><a href="../reference/coord_loop.html">coord_loop</a></span><span class="op">(</span>loops <span class="op">=</span> <span class="va">troughs</span><span class="op">)</span></span>
 <span><span class="va">justified</span> <span class="op">+</span> <span class="fu"><a href="../reference/coord_loop.html">coord_loop</a></span><span class="op">(</span>loops <span class="op">=</span> <span class="va">troughs</span><span class="op">)</span></span></code></pre></div>
-<p><img src="time-arrangements_files/figure-html/sunspot-loop-1.png" class="r-plt" alt="Ragged sunspot cycles, which start together and end between 9 and 14 years later." width="49%"><img src="time-arrangements_files/figure-html/sunspot-loop-2.png" class="r-plt" alt="Justified sunspot cycles, all stretched to the same width. The strongest cycles peak before the middle of the panel." width="49%"></p>
-<p>Like lines of text, cycles can be left <em>ragged</em> or
-<em>justified</em> to a common width. Looping adds the line breaks, and
-warping stretches each line to fit. Ragged axes show the time since the
-start of each cycle, and justified axes show the proportion of the
-cycle.</p>
-<p><img src="text-alignment.svg" class="r-plt" alt="A long line of text under the sunspot series is broken at each trough, giving ragged lines of different lengths. The lines are then stretched to a common width, giving justified lines." width="100%"></p>
+<p><img src="time-arrangements_files/figure-html/sunspot-loop-1.png" class="r-plt" alt="Ragged sunspot loops, which start together and end between 9 and 14 years later." width="49%"><img src="time-arrangements_files/figure-html/sunspot-loop-2.png" class="r-plt" alt="Justified sunspot loops, all stretched to the same width. The strongest cycles peak before the middle of the panel." width="49%"></p>
 <p>The loops can also be drawn around a circle with
-<code><a href="https://ggplot2.tidyverse.org/reference/coord_radial.html" class="external-link">coord_radial()</a></code>. Shorter ragged cycles stop before
-completing the circle, while justified cycles all go around exactly
-once.</p>
+<code><a href="https://ggplot2.tidyverse.org/reference/coord_radial.html" class="external-link">coord_radial()</a></code>. Shorter ragged loops stop before completing
+the circle, while justified loops all go around exactly once.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ragged</span> <span class="op">+</span> <span class="fu"><a href="../reference/coord_loop.html">coord_loop</a></span><span class="op">(</span>loops <span class="op">=</span> <span class="va">troughs</span>, coord <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/coord_radial.html" class="external-link">coord_radial</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">justified</span> <span class="op">+</span> <span class="fu"><a href="../reference/coord_loop.html">coord_loop</a></span><span class="op">(</span>loops <span class="op">=</span> <span class="va">troughs</span>, coord <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/coord_radial.html" class="external-link">coord_radial</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p><img src="time-arrangements_files/figure-html/sunspot-radial-1.png" class="r-plt" alt="Ragged sunspot cycles in radial coordinates, where short cycles stop before completing the circle." width="49%"><img src="time-arrangements_files/figure-html/sunspot-radial-2.png" class="r-plt" alt="Justified sunspot cycles in radial coordinates, where every cycle completes the circle." width="49%"></p>
+<p><img src="time-arrangements_files/figure-html/sunspot-radial-1.png" class="r-plt" alt="Ragged sunspot loops in radial coordinates, where short loops stop before completing the circle." width="49%"><img src="time-arrangements_files/figure-html/sunspot-radial-2.png" class="r-plt" alt="Justified sunspot loops in radial coordinates, where every loop completes the circle." width="49%"></p>
+<div class="section level3">
+<h3 id="finding-the-loops-in-the-data">Finding the loops in the data<a class="anchor" aria-label="anchor" href="#finding-the-loops-in-the-data"></a>
+</h3>
+<p>The troughs above were read from the data, so they go to
+<code>loops</code>. Calendar granules such as months and years don’t
+need to be found. Give them to <code>time_loops</code> instead, as in
+<code>coord_loop(time_loops = years(1L))</code>. In general:</p>
+<ul>
+<li>use <code>loops</code> for other cycles, whose loops you find in the
+data, and</li>
+<li>use <code>time_loops</code> for seasons, whose loops follow the
+calendar.</li>
+</ul>
+<p>The lynx trapped each year in Canada also rise and fall in cycles of
+about ten years. We’ll loop from each trough.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">lynx_troughs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://pkg.mitchelloharawild.com/mixtime/reference/linear_time_helpers.html" class="external-link">year</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1821L</span>, <span class="fl">1832L</span>, <span class="fl">1842L</span>, <span class="fl">1852L</span>, <span class="fl">1861L</span>, <span class="fl">1869L</span>, <span class="fl">1879L</span>, <span class="fl">1889L</span>, <span class="fl">1898L</span>, <span class="fl">1908L</span>, <span class="fl">1919L</span>, <span class="fl">1929L</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">lynx_plot</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
+<span>  Year <span class="op">=</span> <span class="fu"><a href="https://pkg.mitchelloharawild.com/mixtime/reference/linear_time_helpers.html" class="external-link">year</a></span><span class="op">(</span><span class="fl">1822</span><span class="op">:</span><span class="fl">1928</span><span class="op">)</span>,</span>
+<span>  Lynx <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/window.html" class="external-link">window</a></span><span class="op">(</span><span class="va">lynx</span>, <span class="fl">1822</span>, <span class="fl">1928</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">Year</span>, <span class="va">Lynx</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/geom_time_line.html">geom_time_line</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">lynx_plot</span> <span class="op">+</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Linear"</span><span class="op">)</span></span>
+<span><span class="va">lynx_plot</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/scale_mixtime.html">scale_x_mixtime</a></span><span class="op">(</span>transform <span class="op">=</span> <span class="fu"><a href="../reference/transform_warp.html">transform_warp</a></span><span class="op">(</span><span class="va">lynx_troughs</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/coord_loop.html">coord_loop</a></span><span class="op">(</span>loops <span class="op">=</span> <span class="va">lynx_troughs</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Justified"</span>, x <span class="op">=</span> <span class="st">"Proportion of loop"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="time-arrangements_files/figure-html/lynx-loop-1.png" class="r-plt" alt="Line chart of lynx trappings per year, with eleven peaks about a decade apart." width="49%"><img src="time-arrangements_files/figure-html/lynx-loop-2.png" class="r-plt" alt="Justified lynx loops, all stretched to the same width. Most cycles rise slowly to a peak past the middle, and then fall more quickly." width="49%"></p>
+<p>Once the loops have the same width, the cycles have a common shape: a
+slow rise to a peak, and a quick fall. This shape is hard to see on the
+linear plot, where each cycle has a different length.</p>
+</div>
 </div>
 <div class="section level2">
-<h2 id="aligning-daylight-saving-time">Aligning daylight saving time<a class="anchor" aria-label="anchor" href="#aligning-daylight-saving-time"></a>
+<h2 id="how-to-loop-over-calendar-granules">How to loop over calendar granules<a class="anchor" aria-label="anchor" href="#how-to-loop-over-calendar-granules"></a>
+</h2>
+<p>A calendar gives each loop its own row. This takes more space than
+overlaid loops, but the lines don’t cross, so fine detail and unusual
+days stay readable. Read it across, from left to right and from the top
+to the bottom, to look for anomalies and special days. Read it down,
+from one row to the next, to compare the shape of the cycles in each
+row.</p>
+<p><code><a href="../reference/coord_calendar.html">coord_calendar()</a></code> loops time as <code><a href="../reference/coord_loop.html">coord_loop()</a></code>
+does, and then separates the loops into rows (and columns). Here is the
+average daily electricity demand in Victoria in the first four months of
+2013, with a row for each month.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">daily_demand</span> <span class="op">&lt;-</span> <span class="fu">tsibbledata</span><span class="fu">::</span><span class="va"><a href="https://tsibbledata.tidyverts.org/reference/vic_elec.html" class="external-link">vic_elec</a></span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://tibble.tidyverse.org/reference/as_tibble.html" class="external-link">as_tibble</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>Date <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="va">Time</span>, tz <span class="op">=</span> <span class="st">"Australia/Melbourne"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">Date</span> <span class="op">&gt;=</span> <span class="st">"2013-01-01"</span>, <span class="va">Date</span> <span class="op">&lt;=</span> <span class="st">"2013-04-30"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/summarise.html" class="external-link">summarise</a></span><span class="op">(</span>Demand <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">Demand</span><span class="op">)</span>, .by <span class="op">=</span> <span class="va">Date</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>Time <span class="op">=</span> <span class="fu"><a href="https://pkg.mitchelloharawild.com/mixtime/reference/mixtime.html" class="external-link">mixtime</a></span><span class="op">(</span><span class="va">Date</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Warp points must reach beyond the data on both sides</span></span>
+<span><span class="va">month_starts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://pkg.mitchelloharawild.com/mixtime/reference/linear_time_helpers.html" class="external-link">yearmonth</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="st">"2012-12-01"</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="st">"2013-06-01"</span><span class="op">)</span>,</span>
+<span>  by <span class="op">=</span> <span class="st">"month"</span></span>
+<span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">calendar_plot</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">daily_demand</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">Time</span>, <span class="va">Demand</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/geom_time_line.html">geom_time_line</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span>axis.text.y <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">element_blank</a></span><span class="op">(</span><span class="op">)</span>, axis.text.x <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">element_blank</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p>The months have different numbers of days, so the rows of a calendar
+are ragged: February and April end early. To make every month fill its
+row, warp the scale to the start of each month.</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">calendar_plot</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/coord_calendar.html">coord_calendar</a></span><span class="op">(</span>rows <span class="op">=</span> <span class="fu">month</span><span class="op">(</span><span class="fl">1L</span><span class="op">)</span>, cols <span class="op">=</span> <span class="cn">NULL</span>, panes <span class="op">=</span> <span class="cn">NULL</span>, cells <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Ragged"</span>, x <span class="op">=</span> <span class="st">"Day of month"</span><span class="op">)</span></span>
+<span><span class="va">calendar_plot</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/scale_mixtime.html">scale_x_mixtime</a></span><span class="op">(</span>transform <span class="op">=</span> <span class="fu"><a href="../reference/transform_warp.html">transform_warp</a></span><span class="op">(</span><span class="va">month_starts</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/coord_calendar.html">coord_calendar</a></span><span class="op">(</span>rows <span class="op">=</span> <span class="fu">month</span><span class="op">(</span><span class="fl">1L</span><span class="op">)</span>, cols <span class="op">=</span> <span class="cn">NULL</span>, panes <span class="op">=</span> <span class="cn">NULL</span>, cells <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Justified"</span>, x <span class="op">=</span> <span class="st">"Proportion of month"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="time-arrangements_files/figure-html/calendar-1.png" class="r-plt" alt="A calendar of daily electricity demand with a row for each of four months. The February and April rows are shorter than the others." width="49%"><img src="time-arrangements_files/figure-html/calendar-2.png" class="r-plt" alt="The same calendar with the scale warped to the start of each month. Every row is the same width, with February and April stretched to fill it." width="49%"></p>
+<p>In the ragged calendar, a position in each row is the same day of the
+month, so events on a particular date (such as bills due on the 15th)
+line up from row to row. In the justified calendar, a position is the
+same proportion of the month, so events that happen part-way through the
+month in proportion (such as its midpoint) line up instead. Which is
+better depends on what you are looking for.</p>
+<p>The axis labels of a warped calendar don’t yet show positions within
+a month, so we have left them out here.</p>
+<p>A calendar has some advantages over a grid of facets. Lines are
+connected across rows, rather than being broken at the end of each
+facet, so geometries that span a boundary (such as
+<code><a href="https://ggplot2.tidyverse.org/reference/geom_smooth.html" class="external-link">geom_smooth()</a></code>) are drawn correctly. The layout is also
+dense, like text wrapped onto the lines of a page.</p>
+</div>
+<div class="section level2">
+<h2 id="how-to-line-up-days-across-daylight-saving-changes">How to line up days across daylight saving changes<a class="anchor" aria-label="anchor" href="#how-to-line-up-days-across-daylight-saving-changes"></a>
 </h2>
 <p>People follow local time, but clocks can change. Daylight saving
 starts in Melbourne on the first Sunday in October, when clocks skip
 from 2am to 3am. We’ll look at hourly pedestrian counts at Southern
 Cross Station on the Sundays and Mondays from three weeks before to
 three weeks after the change in 2015.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">station</span> <span class="op">&lt;-</span> <span class="fu">tsibble</span><span class="fu">::</span><span class="va"><a href="https://tsibble.tidyverts.org/reference/pedestrian.html" class="external-link">pedestrian</a></span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span></span>
 <span>    <span class="va">Sensor</span> <span class="op">==</span> <span class="st">"Southern Cross Station"</span>,</span>
-<span>    <span class="va">Date</span> <span class="op">&gt;=</span> <span class="st">"2015-09-13"</span>, <span class="va">Date</span> <span class="op">&lt;=</span> <span class="st">"2015-10-26"</span>,</span>
+<span>    <span class="va">Date</span> <span class="op">&gt;=</span> <span class="st">"2015-09-13"</span>,</span>
+<span>    <span class="va">Date</span> <span class="op">&lt;=</span> <span class="st">"2015-10-26"</span>,</span>
 <span>    <span class="fu"><a href="https://pkg.mitchelloharawild.com/mixtime/reference/cyclical_time_helpers.html" class="external-link">day_of_week</a></span><span class="op">(</span><span class="va">Date</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Sun"</span>, <span class="st">"Mon"</span><span class="op">)</span></span>
 <span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>Time <span class="op">=</span> <span class="fu"><a href="https://pkg.mitchelloharawild.com/mixtime/reference/mixtime.html" class="external-link">mixtime</a></span><span class="op">(</span><span class="va">Date_Time</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
+<span>    Time <span class="op">=</span> <span class="fu"><a href="https://pkg.mitchelloharawild.com/mixtime/reference/mixtime.html" class="external-link">mixtime</a></span><span class="op">(</span><span class="va">Date_Time</span><span class="op">)</span>,</span>
+<span>    Clocks <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/case-and-replace-when.html" class="external-link">case_when</a></span><span class="op">(</span></span>
+<span>      <span class="va">Date</span> <span class="op">&lt;</span> <span class="st">"2015-10-04"</span> <span class="op">~</span> <span class="st">"Before the change"</span>,</span>
+<span>      <span class="va">Date</span> <span class="op">==</span> <span class="st">"2015-10-04"</span> <span class="op">~</span> <span class="st">"Day of the change"</span>,</span>
+<span>      .default <span class="op">=</span> <span class="st">"After the change"</span></span>
+<span>    <span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
 <span></span>
-<span><span class="va">station_plot</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">station</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">Time</span>, <span class="va">Count</span>, colour <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">Date</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span><span class="va">station_plot</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span></span>
+<span>  <span class="va">station</span>,</span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">Time</span>, <span class="va">Count</span>, colour <span class="op">=</span> <span class="va">Clocks</span>, group <span class="op">=</span> <span class="va">Date</span><span class="op">)</span></span>
+<span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="../reference/geom_time_line.html">geom_time_line</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/facet_wrap.html" class="external-link">facet_wrap</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/weekday.POSIXt.html" class="external-link">weekdays</a></span><span class="op">(</span><span class="va">Date</span><span class="op">)</span><span class="op">)</span>, ncol <span class="op">=</span> <span class="fl">1</span>, scales <span class="op">=</span> <span class="st">"free_y"</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_viridis.html" class="external-link">scale_colour_viridis_d</a></span><span class="op">(</span>end <span class="op">=</span> <span class="fl">0.85</span>, guide <span class="op">=</span> <span class="st">"none"</span><span class="op">)</span></span></code></pre></div>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_colour_manual</a></span><span class="op">(</span></span>
+<span>    name <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>    values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>      <span class="st">"Before the change"</span> <span class="op">=</span> <span class="st">"grey65"</span>,</span>
+<span>      <span class="st">"Day of the change"</span> <span class="op">=</span> <span class="st">"#D55E00"</span>,</span>
+<span>      <span class="st">"After the change"</span> <span class="op">=</span> <span class="st">"#0072B2"</span></span>
+<span>    <span class="op">)</span></span>
+<span>  <span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span>legend.position <span class="op">=</span> <span class="st">"bottom"</span><span class="op">)</span></span></code></pre></div>
 <p>We’d like to loop over days, but how long is a day? Without daylight
 saving, every day is 24 hours long. To see what happens if we ignore it,
 we can set the <code>time_chronon</code> of the scale to use
 <code>"Australia/Brisbane"</code> time. Brisbane shares Melbourne’s
 standard time (UTC+10) but never changes its clocks.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">station_plot</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="../reference/scale_mixtime.html">scale_x_mixtime</a></span><span class="op">(</span></span>
 <span>    time_chronon <span class="op">=</span> <span class="fu">hour</span><span class="op">(</span><span class="fl">1L</span>, tz <span class="op">=</span> <span class="st">"Australia/Brisbane"</span><span class="op">)</span></span>
 <span>  <span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="../reference/coord_loop.html">coord_loop</a></span><span class="op">(</span>time_loops <span class="op">=</span> <span class="fu"><a href="https://pkg.mitchelloharawild.com/mixtime/reference/duration_helpers.html" class="external-link">days</a></span><span class="op">(</span><span class="fl">1L</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p><img src="time-arrangements_files/figure-html/station-offset-1.png" class="r-plt" alt="Pedestrian counts looped over days in Brisbane. The Mondays have the same two rush hour peaks, but after the clocks change they are an hour earlier." width="100%"></p>
-<p>The pattern is <strong>offset</strong> once daylight saving starts.
-Commuters arrive at the same time each Monday on Melbourne’s clocks, but
-after the change their rush hours appear an hour earlier on this scale.
-Sundays are less regular, so the offset is harder to see.</p>
+<p><img src="time-arrangements_files/figure-html/station-absolute-1.png" class="r-plt" alt="Pedestrian counts looped over days in Brisbane. The Mondays have the same two rush hour peaks, but after the clocks change (blue) they are an hour earlier than before (grey)." width="100%"></p>
+<p>Measured in absolute time, Melbourne’s days are
+<strong>ragged</strong>: the day the clocks change is only 23 hours
+long. These loops are a fixed 24 hours, so the missing hour shifts
+everything after it. Commuters arrive at the same time each Monday on
+Melbourne’s clocks, but after the change (blue) their rush hours appear
+an hour earlier on this scale. Sundays are less regular, so the shift is
+harder to see.</p>
 <p>Without a <code>time_chronon</code>, the scale uses the time zone of
 the data. Our data is in Melbourne time, so <code>days(1L)</code> now
 loops from midnight to midnight in Melbourne. If the data were stored in
-UTC, the Mondays would still be misaligned.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+UTC, the Mondays would be misaligned, as above.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">station_plot</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="../reference/coord_loop.html">coord_loop</a></span><span class="op">(</span>time_loops <span class="op">=</span> <span class="fu"><a href="https://pkg.mitchelloharawild.com/mixtime/reference/duration_helpers.html" class="external-link">days</a></span><span class="op">(</span><span class="fl">1L</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p><img src="time-arrangements_files/figure-html/station-zoned-1.png" class="r-plt" alt="Pedestrian counts looped over Melbourne days. The Mondays line up, but the Sunday when clocks change is an hour early and its line ends early." width="100%"></p>
-<p>This aligns the Mondays, but not the Sunday when clocks change. Its
-loop starts at the right time, but the scale measures <em>absolute</em>
-time: the hours that have passed since midnight. Only two hours had
-passed by 3am, so the rest of the day is drawn an hour too early. The
-day is 23 hours long, so its line ends early and the days are
+<p><img src="time-arrangements_files/figure-html/station-zoned-1.png" class="r-plt" alt="Pedestrian counts looped over Melbourne days. The Mondays line up, but the Sunday when clocks change (orange) is an hour early after 3am, and its line ends early." width="100%"></p>
+<p>This aligns the Mondays, but not the Sunday when clocks change
+(orange). Its loop starts at the right time, but the scale measures
+<em>absolute</em> time: the hours that have passed since midnight. Only
+two hours had passed by 3am, so the rest of the day is drawn an hour too
+early. The day is 23 hours long, so its line ends early and the days are
 ragged.</p>
 <p>To fix this, we change the scale rather than the loop. A
 <code>time_chronon</code> without a time zone (<code>tz = NA</code>)
 measures <em>local</em> time, as shown on the clock.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">station_plot</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="../reference/scale_mixtime.html">scale_x_mixtime</a></span><span class="op">(</span>time_chronon <span class="op">=</span> <span class="fu">hour</span><span class="op">(</span><span class="fl">1L</span>, tz <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="../reference/coord_loop.html">coord_loop</a></span><span class="op">(</span>time_loops <span class="op">=</span> <span class="fu"><a href="https://pkg.mitchelloharawild.com/mixtime/reference/duration_helpers.html" class="external-link">days</a></span><span class="op">(</span><span class="fl">1L</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p><img src="time-arrangements_files/figure-html/station-aligned-1.png" class="r-plt" alt="Pedestrian counts looped over days in local time. The Mondays and Sundays line up, with a dashed line between 2am and 3am on the Sunday when clocks change." width="100%"></p>
+<p><img src="time-arrangements_files/figure-html/station-local-1.png" class="r-plt" alt="Pedestrian counts looped over days in local time. The Mondays and Sundays line up, with a dashed line between 2am and 3am on the Sunday when clocks change (orange)." width="100%"></p>
 <p>Every day now has 24 hours on the clock, so all of the days are
-<strong>aligned</strong>. The skipped hour is drawn as a dashed
-line.</p>
+<strong>justified</strong>: local time gives each day the same width, as
+warping does for the sunspot cycles. The skipped hour is drawn as a
+dashed line.</p>
+<p>Which of these is right depends on what drives the pattern. Commuters
+follow the clock, so the justified local time view is better for them.
+Animal activity follows the sun, so use solar time instead, or warp
+civil (clock) time and loop it at solar time points such as solar
+midnight. Electricity demand follows both civil and solar time, so
+looping over each separately can be informative. Retail sales by hour of
+day, across stores in different time zones, should be shown in local
+time and looped over civil time granules such as days.</p>
+<div class="section level3">
+<h3 id="looping-to-find-repeating-patterns">Looping to find repeating patterns<a class="anchor" aria-label="anchor" href="#looping-to-find-repeating-patterns"></a>
+</h3>
+<p>If you don’t know how long a cycle is, you can loop at a guess, as
+with the eleven years above.</p>
+<p>The daily electricity demand from the calendar has a weekly season.
+Loops of seven days mostly share a shape, with a dip at the weekend. To
+specify loops of seven days that start on Monday use
+<code>weeks(1L)</code>. Under loops of six days the dip moves across the
+panel and the lines have no common shape. A loop of fourteen days also
+lines up, showing two 7-day cycles.</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">demand_plot</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">daily_demand</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">Time</span>, <span class="va">Demand</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/geom_time_line.html">geom_time_line</a></span><span class="op">(</span>alpha <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Day of loop"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">demand_plot</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/coord_loop.html">coord_loop</a></span><span class="op">(</span>time_loops <span class="op">=</span> <span class="fu"><a href="https://pkg.mitchelloharawild.com/mixtime/reference/duration_helpers.html" class="external-link">days</a></span><span class="op">(</span><span class="fl">7L</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Looped every 7 days"</span><span class="op">)</span></span>
+<span><span class="va">demand_plot</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/coord_loop.html">coord_loop</a></span><span class="op">(</span>time_loops <span class="op">=</span> <span class="fu"><a href="https://pkg.mitchelloharawild.com/mixtime/reference/duration_helpers.html" class="external-link">weeks</a></span><span class="op">(</span><span class="fl">1L</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Looped over 1 week"</span><span class="op">)</span></span>
+<span><span class="va">demand_plot</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/coord_loop.html">coord_loop</a></span><span class="op">(</span>time_loops <span class="op">=</span> <span class="fu"><a href="https://pkg.mitchelloharawild.com/mixtime/reference/duration_helpers.html" class="external-link">days</a></span><span class="op">(</span><span class="fl">6L</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Looped every 6 days"</span><span class="op">)</span></span>
+<span><span class="va">demand_plot</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/coord_loop.html">coord_loop</a></span><span class="op">(</span>time_loops <span class="op">=</span> <span class="fu"><a href="https://pkg.mitchelloharawild.com/mixtime/reference/duration_helpers.html" class="external-link">days</a></span><span class="op">(</span><span class="fl">14L</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Looped every 14 days"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="time-arrangements_files/figure-html/loop-lengths-1.png" class="r-plt" alt="Daily electricity demand looped every 7 days. Most of the lines dip together for two days, and then rise." width="49%"><img src="time-arrangements_files/figure-html/loop-lengths-2.png" class="r-plt" alt="Daily electricity demand looped over weeks starting on Monday. Most of the lines dip together on Saturday and Sunday." width="49%"><img src="time-arrangements_files/figure-html/loop-lengths-3.png" class="r-plt" alt="Daily electricity demand looped every 6 days. The lines cross each other and have no common shape." width="49%"><img src="time-arrangements_files/figure-html/loop-lengths-4.png" class="r-plt" alt="Daily electricity demand looped every 14 days. Most of the lines dip together twice, once in each week of the loop." width="49%"></p>
+</div>
 </div>
 <div class="section level2">
-<h2 id="recap">Recap<a class="anchor" aria-label="anchor" href="#recap"></a>
+<h2 id="describing-visual-time-arrangements">Describing visual time arrangements<a class="anchor" aria-label="anchor" href="#describing-visual-time-arrangements"></a>
 </h2>
-<p>The scale decides how time is measured, and the coordinates decide
-how it is laid out: along a line, in loops, or in the rows of a calendar
-(<code><a href="../reference/coord_calendar.html">coord_calendar()</a></code>). Any scale can be combined with any
-coordinates.</p>
-<p><img src="design-matrix.svg" class="r-plt" alt="A grid of small sketched plots. The rows are Cartesian, looped Cartesian, looped radial, and calendar coordinates. The columns are identity and warped transformations, which give ragged and justified arrangements, then absolute and local time zones, which give offset and aligned arrangements." width="85%" style="display: block; margin: auto;"></p>
+<p>In each of the scenarios above, different ways of transforming and
+arranging time support different analysis perspectives and questions. In
+this section, we introduce the conceptual vocabulary of ragged vs
+justified loops to describe these layouts in terms of time-aware grammar
+components, and explain some general principles of when to use different
+arrangements.</p>
+<p>We normally look at time in a linear arrangement, which is like
+reading a book printed with one very long line. Looping adds the line
+breaks, and like lines of text, the loops can be left <em>ragged</em> or
+<em>justified</em> to a common width. Warping stretches each line to
+fit. Ragged axes show the time since the start of each loop, and warped
+axes show the proportion of the loop.</p>
+<p><img src="text-alignment.svg" class="r-plt" alt="A long line of text under the sunspot series is broken at each trough, giving ragged lines of different lengths. The lines are then stretched to a common width, giving justified lines." width="100%"></p>
+<p>In text, a word that crosses the end of a line can be split with a
+hyphen. Similarly, <code><a href="../reference/coord_loop.html">coord_loop()</a></code> cuts a geometry that
+crosses the end of a loop, and continues it in the next.</p>
+<p>Ragged and justified describe the shape of the loops: whether loops
+of different lengths keep their own lengths, or are stretched to a
+common width. Two independent choices control this.
+<code><a href="../reference/transform_warp.html">transform_warp()</a></code> justifies cycles, stretching each loop to
+the same width. The time zone of the scale’s common chronon
+(<code>time_chronon</code>) determines whether time is absolute or
+civil: local civil time (<code>tz = NA</code>) gives every day 24 hours
+on the clock, which justifies days. With the identity transform and
+absolute time, loops of different lengths stay ragged.</p>
+<p>A second choice, how time is laid out, is independent of this. It is
+made in the coordinates: along a line (<code><a href="https://ggplot2.tidyverse.org/reference/coord_cartesian.html" class="external-link">coord_cartesian()</a></code>),
+in overlaid loops (<code><a href="../reference/coord_loop.html">coord_loop()</a></code>), around a circle
+(<code>coord_loop(coord = coord_radial())</code>), or in rows
+(<code><a href="../reference/coord_calendar.html">coord_calendar()</a></code>).</p>
+<p><img src="design-matrix.svg" class="r-plt" alt="A grid of small sketched plots. The rows are Cartesian, looped Cartesian, looped radial, and calendar coordinates. The columns are identity and warped transformations, which give ragged and justified arrangements, then absolute and local time zones, which also give ragged and justified arrangements." width="85%" style="display: block; margin: auto;"></p>
+<p>Any scale can be combined with any coordinates. Neither ragged nor
+justified has a function of its own, and neither depends on the
+coordinates. Each follows from the warping and time zone chosen above,
+so the choices can be made one at a time, and the plot checked after
+each change. Moving from a ragged plot to a justified one, for example,
+changes one argument.</p>
+<p>When a day is 23 hours long, absolute time makes the days ragged,
+however the loops are cut. If the loop is a fixed 24 hours (the Brisbane
+example), the missing hour shifts everything after the change. If the
+loop follows local days (the Melbourne example), the short day ends
+early. Measuring local time justifies the days in both cases.</p>
+<div class="section level3">
+<h3 id="cycles-seasons-and-loops">Cycles, seasons and loops<a class="anchor" aria-label="anchor" href="#cycles-seasons-and-loops"></a>
+</h3>
+<!-- TODO: outlink cycle to mixtime -->
+<p>The words ragged and justified describe how a plot looks. A separate
+set of words describes the pattern in the data, and the arrangements of
+time.</p>
+<ul>
+<li>A <strong>cycle</strong> is a pattern in the data that repeats.
+<ul>
+<li>A <strong>season</strong> is a regular cycle, which repeats over a
+granule of the calendar such as days, months or years. You loop it with
+<code>time_loops</code>.</li>
+<li>
+<strong>other cycles</strong> are aperiodic, repeating at an
+irregular interval, such as sunspots, lynx and business cycles. You loop
+them with <code>loops</code>, using the times found from the data.</li>
+</ul>
+</li>
+<li>A <strong>loop</strong> is a graphical arrangement, not a pattern in
+the data. Looping cuts time into loops, which are drawn over each other,
+around a circle or in rows.</li>
+</ul>
+<p>Cycles can differ in shape, such as the height of their peaks, and in
+length. Whether a loop is useful depends on the length of the cycles,
+and on how the loops are arranged. One loop can show several cycles,
+such as a 24-month loop of a 12-month season, which shows two.</p>
+<p>So the sunspot plots loop other cycles, while the electricity demand
+calendars loop seasons, and either can be ragged or justified. When the
+loops are all the same length, warping changes nothing, and ragged and
+justified plots are the same.</p>
+<p>The choice between absolute and civil time also applies to linear
+arrangements: an ordinary time plot can be drawn in either, even though
+it has no loops to justify.</p>
+</div>
+<div class="section level3">
+<h3 id="when-to-choose-each">When to choose each<a class="anchor" aria-label="anchor" href="#when-to-choose-each"></a>
+</h3>
+<ul>
+<li>
+<strong>Ragged</strong> when the length of each cycle is itself of
+interest, such as in menstrual cycles, or when events fall at the same
+distance from the start of each loop (such as bills due on the same date
+each month). Use absolute time for physical processes that don’t depend
+on the clock, and solar time when behaviour follows the sun, as with
+animals.</li>
+<li>
+<strong>Justified</strong> when you want to compare the
+<em>shape</em> of cycles that differ in length, such as sunspots, lynx
+and other predator and prey cycles, or the day and night cycle. Use
+local time when behaviour follows the clock, as with commuting and daily
+routines.</li>
+</ul>
+</div>
+</div>
+<div class="section level2">
+<h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>
+</h2>
+<!--TODO: need to check this reference -->
+<!-- Waldner, M., Diehl, A., Gračanin, D., Splechtna, R., Delrieux, C., & Matković, K. (2019). A comparison of radial and linear charts for visualizing daily patterns. *IEEE Transactions on Visualization and Computer Graphics*, 26(1), 1033--1042. <https://doi.org/10.1109/TVCG.2019.2934784> -->
 </div>
   </div>
 
