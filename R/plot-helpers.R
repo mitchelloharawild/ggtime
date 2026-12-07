@@ -172,7 +172,7 @@ gg_season <- function(
   } else if (n_key > 1) {
     p <- p +
       facet_grid(
-        rows = vars(!!!lapply(keys, function(x) expr(format(!!x)))),
+        rows = vars(!!!key_facet_vars(data, keys)),
         scales = "free_y"
       )
   }
@@ -358,7 +358,7 @@ gg_subseries <- function(data, y = NULL, period = NULL, ...) {
     geom_line(...) +
     ggplot2::labs(y = y_lab) +
     facet_grid(
-      rows = vars(!!!lapply(keys, function(x) expr(format(!!x)))),
+      rows = vars(!!!key_facet_vars(data, keys)),
       cols = vars(!!sym("id")),
       scales = "free_y"
     ) +
@@ -368,6 +368,14 @@ gg_subseries <- function(data, y = NULL, period = NULL, ...) {
       labels = function(x) time_labels_at(x, chronon = period)
     ) +
     ggplot2::theme(axis.text.x.bottom = ggplot2::element_text(angle = 90))
+}
+
+# Facet variables for the keys. Factors are used as they are, so facets follow
+# their levels, and other keys are formatted into text.
+key_facet_vars <- function(data, keys) {
+  lapply(keys, function(key) {
+    if (is.factor(data[[as_string(key)]])) key else expr(format(!!key))
+  })
 }
 
 # Evaluate the plot variable into `.y` while the index is still in its

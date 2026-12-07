@@ -128,3 +128,19 @@ test_that("gg_subseries() and gg_season() evaluate y with the original index", {
   expect_no_error(ggplot2::ggplotGrob(p))
   expect_equal(p$labels$y, "y/lubridate::days_in_month(t)")
 })
+
+test_that("gg_subseries() and gg_season() order facets by factor levels", {
+  data <- tsibble::tsibble(
+    t = rep(mixtime::yearmonth(monthly_dates), 2),
+    k = factor(rep(c("a", "b"), each = 72), levels = c("b", "a")),
+    y = seq_len(144),
+    index = t,
+    key = k
+  )
+  facet_order <- function(p) {
+    as.character(unique(ggplot2::ggplot_build(p)$layout$layout$k))
+  }
+
+  expect_equal(facet_order(gg_subseries(data, y)), c("b", "a"))
+  expect_equal(facet_order(gg_season(data, y)), c("b", "a"))
+})

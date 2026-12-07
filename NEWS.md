@@ -5,6 +5,11 @@
 * Added `vignette("time-arrangements")`, showing how scales and coordinates are
   combined to arrange time as ragged, justified, offset, and aligned plots (#42).
 
+## Bug fixes
+
+* `gg_season()` and `gg_subseries()` now order facets by the levels of factor
+  keys, rather than alphabetically (tidyverts/feasts#165).
+
 # ggtime 1.2.0
 
 ## New features
