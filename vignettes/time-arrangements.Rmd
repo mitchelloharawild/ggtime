@@ -215,7 +215,7 @@ station_plot +
 
 Measured in absolute time, Melbourne's days are **ragged**: the day the clocks change is only 23 hours long. These loops are a fixed 24 hours, so the missing hour shifts everything after it. Commuters arrive at the same time each Monday on Melbourne's clocks, but after the change (blue) their rush hours appear an hour earlier on this scale. Sundays are less regular, so the shift is harder to see.
 
-Without a `time_chronon`, the scale uses the time zone of the data. Our data is in Melbourne time, so `days(1L)` now loops from midnight to midnight in Melbourne. If the data were stored in UTC, the Mondays would still be misaligned.
+Without a `time_chronon`, the scale uses the time zone of the data. Our data is in Melbourne time, so `days(1L)` now loops from midnight to midnight in Melbourne. If the data were stored in UTC, the Mondays would be misaligned, as above.
 
 ```{r station-zoned, fig.width = 7.6, fig.height = 4.4, out.width = "100%", fig.alt = "Pedestrian counts looped over Melbourne days. The Mondays line up, but the Sunday when clocks change (orange) is an hour early after 3am, and its line ends early."}
 station_plot +
@@ -234,11 +234,11 @@ station_plot +
 
 Every day now has 24 hours on the clock, so all of the days are **justified**: local time gives each day the same width, as warping does for the sunspot cycles. The skipped hour is drawn as a dashed line.
 
-Which of these is right depends on what drives the pattern. Commuters follow the clock, so the justified local time view is better for them. Animal activity follows the sun and doesn't shift when clocks change, so the ragged absolute time view is better. Electricity demand may follow sunset, which varies by location even within a time zone. Retail sales by hour of day, across stores in a large country, differ by the time zone of each store.
+Which of these is right depends on what drives the pattern. Commuters follow the clock, so the justified local time view is better for them. Animal activity follows the sun, so use solar time instead, or warp civil (clock) time and loop it at solar time points such as solar midnight. Electricity demand follows both civil and solar time, so looping over each separately can be informative. Retail sales by hour of day, across stores in different time zones, should be shown in local time and looped over civil time granules such as days.
 
 ### Looping to find repeating patterns
 
-If you don't know how long a cycle is, you can loop at a guess, as with the eleven years above. Each of the plots in this vignette stays valid as the arguments change, so it is safe to try variations.
+If you don't know how long a cycle is, you can loop at a guess, as with the eleven years above.
 
 The daily electricity demand from the calendar has a weekly season. Loops of seven days mostly share a shape, with a dip at the weekend. To specify loops of seven days that start on Monday use `weeks(1L)`. Under loops of six days the dip moves across the panel and the lines have no common shape. A loop of fourteen days also lines up, showing two 7-day cycles.
 
