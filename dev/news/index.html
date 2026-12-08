@@ -66,6 +66,15 @@
 <h3 id="new-features-development-version">New features<a class="anchor" aria-label="anchor" href="#new-features-development-version"></a></h3>
 <ul><li>Added <code><a href="../articles/time-arrangements.html">vignette("time-arrangements")</a></code>, showing how scales and coordinates are combined to arrange time as ragged, justified, offset, and aligned plots (<a href="https://github.com/mitchelloharawild/ggtime/issues/42" class="external-link">#42</a>).</li>
 </ul></div>
+<div class="section level3">
+<h3 id="improvements-development-version">Improvements<a class="anchor" aria-label="anchor" href="#improvements-development-version"></a></h3>
+<ul><li>Minor breaks are no longer drawn by default for discrete time when every time point has a break, such as the months of a monthly <code><a href="../reference/gg_season.html">gg_season()</a></code> plot (tidyverts/feasts#167). Set <code>minor_breaks</code> or <code>time_minor_breaks</code> to draw them.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h3>
+<ul><li>
+<code><a href="../reference/gg_season.html">gg_season()</a></code> and <code><a href="../reference/gg_subseries.html">gg_subseries()</a></code> now order facets by the levels of factor keys, rather than alphabetically (tidyverts/feasts#165).</li>
+</ul></div>
 </div>
     <div class="section level2">
 <h2 class="page-header" data-toc-text="1.2.0" id="ggtime-120">ggtime 1.2.0<small>2026-11-30</small><a class="anchor" aria-label="anchor" href="#ggtime-120"></a></h2>
