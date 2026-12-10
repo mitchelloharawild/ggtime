@@ -1,5 +1,7 @@
 # ggtime (development version)
 
+Using graphics functions from {feasts} or {fabletools} without `library(ggtime)` now gives a deprecation warning rather than a soft deprecation notice. This code continues to work, but you should add `library(ggtime)` to your scripts.
+
 ## New features
 
 * Added `vignette("time-arrangements")`, showing how scales and coordinates are

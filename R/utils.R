@@ -283,7 +283,7 @@ ggtime_migrate_deprecate <- function(cl, pkg, version) {
 
   # Raise deprecation notice
   fn <- deparse(cl[[1L]])
-  lifecycle::deprecate_soft(
+  lifecycle::deprecate_warn(
     when = version,
     what = paste0(pkg, "::", fn, "()"),
     with = paste0("ggtime::", fn, "()"),
