@@ -67,7 +67,7 @@
 
     <div id="ref-usage">
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="co"># S3 method for class 'tbl_cf'</span></span>
-<span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="va">object</span>, level <span class="op">=</span> <span class="fl">95</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="va">object</span>, level <span class="op">=</span> <span class="fl">95</span>, bands <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"white_noise"</span>, <span class="st">"none"</span><span class="op">)</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div id="arguments">
@@ -79,7 +79,20 @@
 
 
 <dt id="arg-level">level<a class="anchor" aria-label="anchor" href="#arg-level"></a></dt>
-<dd><p>The level of confidence for the blue dashed lines.</p></dd>
+<dd><p>The level of confidence for the intervals drawn around each
+estimate when the correlations have uncertainty estimates (a distribution
+column, see the <code>uncertainty</code> argument of <code><a href="https://feasts.tidyverts.org/reference/ACF.html" class="external-link">feasts::ACF()</a></code>), and for the
+reference <code>bands</code>. Use <code>NULL</code> to draw neither.</p></dd>
+
+
+<dt id="arg-bands">bands<a class="anchor" aria-label="anchor" href="#arg-bands"></a></dt>
+<dd><p>The reference bands drawn as blue dashed lines, one of:</p><ul><li><p><code>"auto"</code> (the default): <code>"white_noise"</code> when the correlations are
+numeric, and <code>"none"</code> when they have uncertainty estimates.</p></li>
+<li><p><code>"white_noise"</code>: bands at \(\pm z/\sqrt{n}\), showing how large an
+estimate would be if the series were white noise. This is a different
+question from the uncertainty of each estimate.</p></li>
+<li><p><code>"none"</code>: no reference bands.</p></li>
+</ul></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -89,6 +102,19 @@
     <div id="value">
     <h2>Value</h2>
     <p>A ggplot object showing the correlations.</p>
+    </div>
+    <div id="details">
+    <h2>Details</h2>
+    <p>When the correlation column is a distribution, the point estimates are taken
+from the numeric <code>.estimate</code> column (which may differ from the distribution's
+mean, e.g. for bootstrap distributions). Each lag shows its estimate as a
+point and segment from zero, with a wide semi-transparent line for the
+<code>level</code> interval of the distribution. Points are coloured by whether the
+interval excludes zero. The white-noise reference bands are not drawn by
+default in this case, as they are centred on zero under a white-noise
+assumption and can contradict the intervals (much like
+<code>plot(acf(x), ci.type = "ma")</code> replaces them); use <code>bands = "white_noise"</code>
+to draw them too.</p>
     </div>
 
   </div>

@@ -62,13 +62,14 @@
 
     <div class="section level2">
 <h2 class="page-header" data-toc-text="development version" id="ggtime-development-version">ggtime (development version)<a class="anchor" aria-label="anchor" href="#ggtime-development-version"></a></h2>
+<p>Using graphics functions from {feasts} or {fabletools} without <code><a href="https://pkg.mitchelloharawild.com/ggtime/">library(ggtime)</a></code> now gives a deprecation warning rather than a soft deprecation notice. This code continues to work, but you should add <code><a href="https://pkg.mitchelloharawild.com/ggtime/">library(ggtime)</a></code> to your scripts.</p>
 <div class="section level3">
 <h3 id="new-features-development-version">New features<a class="anchor" aria-label="anchor" href="#new-features-development-version"></a></h3>
 <ul><li>Added <code><a href="../articles/time-arrangements.html">vignette("time-arrangements")</a></code>, showing how scales and coordinates are combined to arrange time as ragged, justified, offset, and aligned plots (<a href="https://github.com/mitchelloharawild/ggtime/issues/42" class="external-link">#42</a>).</li>
 </ul></div>
 <div class="section level3">
 <h3 id="improvements-development-version">Improvements<a class="anchor" aria-label="anchor" href="#improvements-development-version"></a></h3>
-<ul><li><p>Using graphics functions from {feasts} or {fabletools} without <code><a href="https://pkg.mitchelloharawild.com/ggtime/">library(ggtime)</a></code> now gives a deprecation warning rather than a soft deprecation notice. This code continues to work, but you should add <code><a href="https://pkg.mitchelloharawild.com/ggtime/">library(ggtime)</a></code> to your scripts.</p></li>
+<ul><li><p><code><a href="../reference/autoplot.tbl_cf.html">autoplot.tbl_cf()</a></code> now draws intervals at <code>level</code> when the correlations are distributions (e.g. from the <code>uncertainty</code> argument of <code><a href="https://feasts.tidyverts.org/reference/ACF.html" class="external-link">feasts::ACF()</a></code>), with estimates taken from the <code>.estimate</code> column and coloured by whether the interval excludes zero. The blue dashed white-noise reference bands are no longer drawn for these by default, as they answer a different question from the intervals; the new <code>bands</code> argument controls them.</p></li>
 <li><p>Minor breaks are no longer drawn by default for discrete time when every time point has a break, such as the months of a monthly <code><a href="../reference/gg_season.html">gg_season()</a></code> plot (tidyverts/feasts#167). Set <code>minor_breaks</code> or <code>time_minor_breaks</code> to draw them.</p></li>
 </ul></div>
 <div class="section level3">
