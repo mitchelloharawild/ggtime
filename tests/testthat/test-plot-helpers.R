@@ -668,3 +668,80 @@ test_that("gg_season() errors clearly on zero-row data", {
     "at least one observation"
   )
 })
+
+cf_with_dist <- function(cf, sd_scale = 1) {
+  n <- attr(cf, "num_obs")$.len[1]
+  nm <- intersect(c("acf", "pacf", "ccf"), names(cf))
+  est <- cf[[nm]]
+  # Modify columns directly to retain the tbl_cf class and attributes
+  cf[[".estimate"]] <- est
+  cf[[nm]] <- distributional::dist_normal(est, sd_scale / sqrt(n))
+  cf
+}
+
+test_that("autoplot.tbl_cf() draws intervals for distribution columns", {
+  skip_if_not_installed("feasts")
+  skip_if_no_mixtime_tsibble()
+  set.seed(1)
+  data <- mixtime_tsbl(mixtime::yearmonth(
+    seq(as.Date("2015-01-01"), by = "month", length.out = 60)
+  ))
+  data$y <- rnorm(60)
+  data$x <- rnorm(60)
+  acf <- tryCatch(feasts::ACF(data, y), error = function(e) skip("feasts ACF failed"))
+  acf <- cf_with_dist(acf)
+  expect_s3_class(acf, "tbl_cf")
+
+  p <- ggplot2::autoplot(acf)
+  geoms <- vapply(p$layers, function(l) class(l$geom)[1], character(1))
+  expect_true("GeomLinerange" %in% geoms)
+  expect_true("GeomPoint" %in% geoms)
+  # Reference lines are retained
+  expect_equal(sum(geoms == "GeomHline"), 2) # zero line and reference bands
+  b <- ggplot2::ggplot_build(p)
+  expect_equal(b$data[[1]]$ymin, b$data[[1]]$y - qnorm(0.975) / sqrt(60), tolerance = 1e-6)
+
+  # Estimates come from .estimate, not the distribution mean
+  acf2 <- acf
+  acf2[[".estimate"]] <- acf2[[".estimate"]] + 0.01
+  b2 <- ggplot2::ggplot_build(ggplot2::autoplot(acf2))
+  expect_equal(b2$data[[1]]$y, acf[[".estimate"]] + 0.01)
+
+  # No intervals when level is NULL
+  p0 <- ggplot2::autoplot(acf, level = NULL)
+  geoms0 <- vapply(p0$layers, function(l) class(l$geom)[1], character(1))
+  expect_false("GeomLinerange" %in% geoms0)
+  expect_equal(sum(geoms0 == "GeomHline"), 1) # only the zero line
+  expect_no_error(ggplot2::ggplot_build(p0))
+
+  # Numeric path is unchanged
+  pn <- ggplot2::autoplot(feasts::ACF(data, y))
+  expect_false("GeomLinerange" %in% vapply(pn$layers, function(l) class(l$geom)[1], character(1)))
+
+  # CCF with negative lags
+  ccf <- cf_with_dist(feasts::CCF(data, y, x))
+  pc <- ggplot2::autoplot(ccf, level = 90)
+  bc <- ggplot2::ggplot_build(pc)
+  expect_true(min(bc$data[[1]]$x) < 0)
+  expect_true("GeomLinerange" %in% vapply(pc$layers, function(l) class(l$geom)[1], character(1)))
+})
+
+test_that("autoplot.tbl_cf() facets distribution columns by key", {
+  skip_if_not_installed("feasts")
+  skip_if_no_mixtime_tsibble()
+  set.seed(2)
+  data <- mixtime_tsbl(mixtime::yearmonth(
+    seq(as.Date("2015-01-01"), by = "month", length.out = 60)
+  ))
+  idx <- names(data)[1]
+  data <- tibble::as_tibble(data)
+  data <- vctrs::vec_rbind(
+    dplyr::mutate(data, k = "a", y = rnorm(60)),
+    dplyr::mutate(data, k = "b", y = rnorm(60))
+  )
+  data <- tsibble::as_tsibble(data, index = tidyselect::all_of(idx), key = k)
+  acf <- tryCatch(feasts::ACF(data, y), error = function(e) skip("feasts ACF failed"))
+  p <- ggplot2::autoplot(cf_with_dist(acf))
+  expect_s3_class(p$facet, "FacetGrid")
+  expect_no_error(ggplot2::ggplot_build(p))
+})

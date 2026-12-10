@@ -868,8 +868,20 @@ gg_irf <- function(data, y = all_of(measured_vars(data))) {
 #' Produces an appropriate plot for the result of  [`feasts::ACF()`], [`feasts::PACF()`], or [`feasts::CCF()`].
 #'
 #' @param object A tbl_cf object (the result [`feasts::ACF()`], [`feasts::PACF()`], or [`feasts::CCF()`]).
-#' @param level The level of confidence for the blue dashed lines.
+#' @param level The level of confidence for the blue dashed lines (the
+#'   white-noise reference bands). If the correlations have uncertainty
+#'   estimates (a distribution column, see the `uncertainty` argument of
+#'   [`feasts::ACF()`]), this is also the level of the interval drawn around
+#'   each estimate. Use `NULL` to draw neither.
 #' @param ... Unused.
+#'
+#' @details
+#' When the correlation column is a distribution, the point estimates are taken
+#' from the numeric `.estimate` column (which may differ from the distribution's
+#' mean, e.g. for bootstrap distributions). Each lag shows its estimate as a
+#' point and segment from zero, with a wide semi-transparent line for the
+#' `level` interval of the distribution. Points are coloured by whether the
+#' interval excludes zero.
 #'
 #' @return A ggplot object showing the correlations.
 #'
@@ -901,10 +913,62 @@ autoplot.tbl_cf <- function(object, level = 95, ...) {
     )
   }
 
-  p <- ggplot(object, plot_aes) +
+  has_dist <- distributional::is_distribution(object[[cf_type]])
+  if (has_dist) {
+    dist <- object[[cf_type]]
+    object[[".cf_estimate"]] <- if (".estimate" %in% names(object)) {
+      object[[".estimate"]]
+    } else {
+      mean(dist)
+    }
+    plot_aes <- ggplot2::aes(x = !!sym("lag"), y = !!sym(".cf_estimate"))
+    if (!is.null(level)) {
+      hl <- distributional::hilo(dist, level)
+      object[[".cf_lower"]] <- vctrs::field(hl, "lower")
+      object[[".cf_upper"]] <- vctrs::field(hl, "upper")
+      object[[".cf_signif"]] <- factor(
+        ifelse(
+          object[[".cf_lower"]] > 0 | object[[".cf_upper"]] < 0,
+          "Excludes 0",
+          "Includes 0"
+        ),
+        levels = c("Excludes 0", "Includes 0")
+      )
+    }
+  }
+
+  p <- ggplot(object, plot_aes)
+  if (has_dist && !is.null(level)) {
+    p <- p +
+      ggplot2::geom_linerange(
+        aes(ymin = !!sym(".cf_lower"), ymax = !!sym(".cf_upper")),
+        linewidth = 3,
+        alpha = 0.25,
+        colour = "grey40",
+        na.rm = TRUE
+      )
+  }
+  p <- p +
     geom_segment(aes(xend = !!sym("lag"), yend = 0)) +
     geom_hline(yintercept = 0) +
     xlab(paste0("lag [", format_interval(interval), "]"))
+  if (has_dist) {
+    p <- p +
+      if (is.null(level)) {
+        ggplot2::geom_point()
+      } else {
+        ggplot2::geom_point(aes(colour = !!sym(".cf_signif")))
+      }
+    if (!is.null(level)) {
+      p <- p +
+        ggplot2::scale_colour_manual(
+          values = c("Excludes 0" = "#D55E00", "Includes 0" = "grey30"),
+          name = paste0(level, "% interval"),
+          drop = FALSE
+        )
+    }
+    p <- p + ylab(cf_type)
+  }
 
   # An explicit scale, as mixtime's default scale lookup requires ggtime to be
   # attached rather than only loaded (e.g. when called via `feasts::`). Lags

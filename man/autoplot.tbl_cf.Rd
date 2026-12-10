@@ -9,7 +9,11 @@
 \arguments{
 \item{object}{A tbl_cf object (the result \code{\link[feasts:ACF]{feasts::ACF()}}, \code{\link[feasts:PACF]{feasts::PACF()}}, or \code{\link[feasts:CCF]{feasts::CCF()}}).}
 
-\item{level}{The level of confidence for the blue dashed lines.}
+\item{level}{The level of confidence for the blue dashed lines (the
+white-noise reference bands). If the correlations have uncertainty
+estimates (a distribution column, see the \code{uncertainty} argument of
+\code{\link[feasts:ACF]{feasts::ACF()}}), this is also the level of the interval drawn around
+each estimate. Use \code{NULL} to draw neither.}
 
 \item{...}{Unused.}
 }
@@ -18,4 +22,12 @@ A ggplot object showing the correlations.
 }
 \description{
 Produces an appropriate plot for the result of  \code{\link[feasts:ACF]{feasts::ACF()}}, \code{\link[feasts:PACF]{feasts::PACF()}}, or \code{\link[feasts:CCF]{feasts::CCF()}}.
+}
+\details{
+When the correlation column is a distribution, the point estimates are taken
+from the numeric \code{.estimate} column (which may differ from the distribution's
+mean, e.g. for bootstrap distributions). Each lag shows its estimate as a
+point and segment from zero, with a wide semi-transparent line for the
+\code{level} interval of the distribution. Points are coloured by whether the
+interval excludes zero.
 }

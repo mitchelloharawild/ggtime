@@ -9,6 +9,11 @@ Using graphics functions from {feasts} or {fabletools} without `library(ggtime)`
 
 ## Improvements
 
+* `autoplot.tbl_cf()` now draws intervals at `level` when the correlations are
+  distributions (e.g. from the `uncertainty` argument of `feasts::ACF()`),
+  with estimates taken from the `.estimate` column and coloured by whether the
+  interval excludes zero.
+
 * Minor breaks are no longer drawn by default for discrete time when every time
   point has a break, such as the months of a monthly `gg_season()` plot
   (tidyverts/feasts#167). Set `minor_breaks` or `time_minor_breaks` to draw them.
