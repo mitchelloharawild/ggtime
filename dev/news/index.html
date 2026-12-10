@@ -68,7 +68,8 @@
 </ul></div>
 <div class="section level3">
 <h3 id="improvements-development-version">Improvements<a class="anchor" aria-label="anchor" href="#improvements-development-version"></a></h3>
-<ul><li>Minor breaks are no longer drawn by default for discrete time when every time point has a break, such as the months of a monthly <code><a href="../reference/gg_season.html">gg_season()</a></code> plot (tidyverts/feasts#167). Set <code>minor_breaks</code> or <code>time_minor_breaks</code> to draw them.</li>
+<ul><li><p>Using graphics functions from {feasts} or {fabletools} without <code><a href="https://pkg.mitchelloharawild.com/ggtime/">library(ggtime)</a></code> now gives a deprecation warning rather than a soft deprecation notice. This code continues to work, but you should add <code><a href="https://pkg.mitchelloharawild.com/ggtime/">library(ggtime)</a></code> to your scripts.</p></li>
+<li><p>Minor breaks are no longer drawn by default for discrete time when every time point has a break, such as the months of a monthly <code><a href="../reference/gg_season.html">gg_season()</a></code> plot (tidyverts/feasts#167). Set <code>minor_breaks</code> or <code>time_minor_breaks</code> to draw them.</p></li>
 </ul></div>
 <div class="section level3">
 <h3 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h3>
