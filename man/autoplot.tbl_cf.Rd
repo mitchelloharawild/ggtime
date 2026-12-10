@@ -4,16 +4,25 @@
 \alias{autoplot.tbl_cf}
 \title{Auto- and Cross- Covariance and -Correlation plots}
 \usage{
-\method{autoplot}{tbl_cf}(object, level = 95, ...)
+\method{autoplot}{tbl_cf}(object, level = 95, bands = c("auto", "white_noise", "none"), ...)
 }
 \arguments{
 \item{object}{A tbl_cf object (the result \code{\link[feasts:ACF]{feasts::ACF()}}, \code{\link[feasts:PACF]{feasts::PACF()}}, or \code{\link[feasts:CCF]{feasts::CCF()}}).}
 
-\item{level}{The level of confidence for the blue dashed lines (the
-white-noise reference bands). If the correlations have uncertainty
-estimates (a distribution column, see the \code{uncertainty} argument of
-\code{\link[feasts:ACF]{feasts::ACF()}}), this is also the level of the interval drawn around
-each estimate. Use \code{NULL} to draw neither.}
+\item{level}{The level of confidence for the intervals drawn around each
+estimate when the correlations have uncertainty estimates (a distribution
+column, see the \code{uncertainty} argument of \code{\link[feasts:ACF]{feasts::ACF()}}), and for the
+reference \code{bands}. Use \code{NULL} to draw neither.}
+
+\item{bands}{The reference bands drawn as blue dashed lines, one of:
+\itemize{
+\item \code{"auto"} (the default): \code{"white_noise"} when the correlations are
+numeric, and \code{"none"} when they have uncertainty estimates.
+\item \code{"white_noise"}: bands at \eqn{\pm z/\sqrt{n}}, showing how large an
+estimate would be if the series were white noise. This is a different
+question from the uncertainty of each estimate.
+\item \code{"none"}: no reference bands.
+}}
 
 \item{...}{Unused.}
 }
@@ -29,5 +38,9 @@ from the numeric \code{.estimate} column (which may differ from the distribution
 mean, e.g. for bootstrap distributions). Each lag shows its estimate as a
 point and segment from zero, with a wide semi-transparent line for the
 \code{level} interval of the distribution. Points are coloured by whether the
-interval excludes zero.
+interval excludes zero. The white-noise reference bands are not drawn by
+default in this case, as they are centred on zero under a white-noise
+assumption and can contradict the intervals (much like
+\code{plot(acf(x), ci.type = "ma")} replaces them); use \code{bands = "white_noise"}
+to draw them too.
 }

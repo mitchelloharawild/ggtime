@@ -868,11 +868,17 @@ gg_irf <- function(data, y = all_of(measured_vars(data))) {
 #' Produces an appropriate plot for the result of  [`feasts::ACF()`], [`feasts::PACF()`], or [`feasts::CCF()`].
 #'
 #' @param object A tbl_cf object (the result [`feasts::ACF()`], [`feasts::PACF()`], or [`feasts::CCF()`]).
-#' @param level The level of confidence for the blue dashed lines (the
-#'   white-noise reference bands). If the correlations have uncertainty
-#'   estimates (a distribution column, see the `uncertainty` argument of
-#'   [`feasts::ACF()`]), this is also the level of the interval drawn around
-#'   each estimate. Use `NULL` to draw neither.
+#' @param level The level of confidence for the intervals drawn around each
+#'   estimate when the correlations have uncertainty estimates (a distribution
+#'   column, see the `uncertainty` argument of [`feasts::ACF()`]), and for the
+#'   reference `bands`. Use `NULL` to draw neither.
+#' @param bands The reference bands drawn as blue dashed lines, one of:
+#'   * `"auto"` (the default): `"white_noise"` when the correlations are
+#'     numeric, and `"none"` when they have uncertainty estimates.
+#'   * `"white_noise"`: bands at \eqn{\pm z/\sqrt{n}}, showing how large an
+#'     estimate would be if the series were white noise. This is a different
+#'     question from the uncertainty of each estimate.
+#'   * `"none"`: no reference bands.
 #' @param ... Unused.
 #'
 #' @details
@@ -881,14 +887,19 @@ gg_irf <- function(data, y = all_of(measured_vars(data))) {
 #' mean, e.g. for bootstrap distributions). Each lag shows its estimate as a
 #' point and segment from zero, with a wide semi-transparent line for the
 #' `level` interval of the distribution. Points are coloured by whether the
-#' interval excludes zero.
+#' interval excludes zero. The white-noise reference bands are not drawn by
+#' default in this case, as they are centred on zero under a white-noise
+#' assumption and can contradict the intervals (much like
+#' `plot(acf(x), ci.type = "ma")` replaces them); use `bands = "white_noise"`
+#' to draw them too.
 #'
 #' @return A ggplot object showing the correlations.
 #'
 #' @importFrom ggplot2 ggplot geom_hline xlab ylab ggtitle vars
 #' @importFrom stats qnorm
 #' @export
-autoplot.tbl_cf <- function(object, level = 95, ...) {
+autoplot.tbl_cf <- function(object, level = 95,
+                            bands = c("auto", "white_noise", "none"), ...) {
   # Guide users from {feasts} to {ggtime}
   ggtime_migrate_deprecate(match.call(), "feasts", "0.4.2")
 
@@ -914,6 +925,10 @@ autoplot.tbl_cf <- function(object, level = 95, ...) {
   }
 
   has_dist <- distributional::is_distribution(object[[cf_type]])
+  bands <- rlang::arg_match(bands)
+  if (bands == "auto") {
+    bands <- if (has_dist) "none" else "white_noise"
+  }
   if (has_dist) {
     dist <- object[[cf_type]]
     object[[".cf_estimate"]] <- if (".estimate" %in% names(object)) {
@@ -980,7 +995,7 @@ autoplot.tbl_cf <- function(object, level = 95, ...) {
       )
   }
 
-  if (!is.null(level)) {
+  if (bands == "white_noise" && !is.null(level)) {
     conf_int <- num_obs %>%
       mutate(
         upper = qnorm((1 + (level / 100)) / 2) / sqrt(!!sym(".len")),

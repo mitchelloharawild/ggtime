@@ -696,8 +696,16 @@ test_that("autoplot.tbl_cf() draws intervals for distribution columns", {
   geoms <- vapply(p$layers, function(l) class(l$geom)[1], character(1))
   expect_true("GeomLinerange" %in% geoms)
   expect_true("GeomPoint" %in% geoms)
-  # Reference lines are retained
-  expect_equal(sum(geoms == "GeomHline"), 2) # zero line and reference bands
+  # White-noise bands are dropped by default for distributions
+  expect_equal(sum(geoms == "GeomHline"), 1) # only the zero line
+  pw <- ggplot2::autoplot(acf, bands = "white_noise")
+  geomsw <- vapply(pw$layers, function(l) class(l$geom)[1], character(1))
+  expect_equal(sum(geomsw == "GeomHline"), 2) # zero line and reference bands
+  expect_equal(
+    sum(vapply(ggplot2::autoplot(acf, bands = "none")$layers, function(l) class(l$geom)[1], character(1)) == "GeomHline"),
+    1
+  )
+  expect_error(ggplot2::autoplot(acf, bands = "bartlett"), "bands")
   b <- ggplot2::ggplot_build(p)
   expect_equal(b$data[[1]]$ymin, b$data[[1]]$y - qnorm(0.975) / sqrt(60), tolerance = 1e-6)
 
@@ -716,7 +724,11 @@ test_that("autoplot.tbl_cf() draws intervals for distribution columns", {
 
   # Numeric path is unchanged
   pn <- ggplot2::autoplot(feasts::ACF(data, y))
-  expect_false("GeomLinerange" %in% vapply(pn$layers, function(l) class(l$geom)[1], character(1)))
+  geomsn <- vapply(pn$layers, function(l) class(l$geom)[1], character(1))
+  expect_false("GeomLinerange" %in% geomsn)
+  expect_equal(sum(geomsn == "GeomHline"), 2) # white-noise bands by default
+  pn0 <- ggplot2::autoplot(feasts::ACF(data, y), bands = "none")
+  expect_equal(sum(vapply(pn0$layers, function(l) class(l$geom)[1], character(1)) == "GeomHline"), 1)
 
   # CCF with negative lags
   ccf <- cf_with_dist(feasts::CCF(data, y, x))
