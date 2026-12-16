@@ -339,7 +339,21 @@ build_fbl_layer <- function(
         return(matrix(c(NA_real_, NA_real_), ncol = 2))
       }
 
-      if (utils::packageVersion("distributional") > "0.4.0") {
+      dist_version <- utils::packageVersion("distributional")
+      if (dist_version >= "0.6.0") {
+        do.call(
+          rbind,
+          lapply(
+            stats::quantile(
+              x,
+              (1 + c(-1, 1) * .width) / 2,
+              kind = "marginal",
+              na.rm = na.rm
+            ),
+            t
+          )
+        )
+      } else if (dist_version > "0.4.0") {
         do.call(
           rbind,
           lapply(
