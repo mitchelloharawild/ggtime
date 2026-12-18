@@ -10,6 +10,8 @@ coord_calendar(
   blocks = NULL,
   panes = month(1L),
   cols = quarter(1L),
+  decorative = list(cell = cells, block = blocks),
+  layout = list(row = rows, pane = panes, col = cols),
   pane_spacing = 0.25,
   col_spacing = 0.1,
   cell_ratio = NULL,
@@ -35,7 +37,7 @@ governs the cell labels and the only gridline drawn along the time axis.
 \item a granule or duration, e.g. \code{mixtime::days(1L)}
 }
 
-Defaults to \code{day(1L)}.}
+Defaults to \code{day(1L)}. Shorthand for \code{decorative$cell}.}
 
 \item{rows}{Size of a calendar row: \code{coord_loop()}'s \code{time_loops} under a
 calendar-specific name.
@@ -47,14 +49,18 @@ calendar-specific name.
 Defaults to \code{week(1L)}: the calendar's own \code{week} if it has one, and the
 ISO week (Monday to Sunday) for Gregorian and civil time, typed or
 defaulted. Other calendars without a \code{week} have no rows by default, so
-each pane is a single row.}
+each pane is a single row. Shorthand for \code{layout$row}.}
 
-\item{blocks}{Size of a calendar block: rows are grouped and marked with a
-thicker gridline where each block starts.
+\item{blocks}{Size of a calendar block: each block is outlined by a heavier
+rule stepping through the rows where one block ends and the next begins,
+as months are outlined on a contribution graph. Blocks are decoration
+only, and never cut a row.
 \itemize{
 \item \code{NULL} (default): no blocks
 \item a granule or duration, e.g. \code{mixtime::months(1L)}
-}}
+}
+
+Shorthand for \code{decorative$block}.}
 
 \item{panes}{Size of a calendar pane: rows are grouped and set apart by a
 gap rather than a rule. Must be coarser than \code{rows}, no coarser than
@@ -64,7 +70,8 @@ gap rather than a rule. Must be coarser than \code{rows}, no coarser than
 \item a granule or duration, e.g. \code{mixtime::months(1L)}
 }
 
-Defaults to \code{month(1L)}, silently dropped if it doesn't fit.}
+Defaults to \code{month(1L)}, silently dropped if it doesn't fit. Shorthand
+for \code{layout$pane}.}
 
 \item{cols}{Size of a calendar column, arranged left to right with no
 wrapping.
@@ -74,7 +81,34 @@ wrapping.
 }
 
 Defaults to \code{quarter(1L)}, or \code{month(3L)} if the calendar has no
-\code{quarter}.}
+\code{quarter}. Shorthand for \code{layout$col}.}
+
+\item{decorative}{A named list of the granules that mark out the calendar
+without changing its layout (see the Granule hierarchy section):
+\itemize{
+\item \code{cell}: as \code{cells}
+\item \code{block}: as \code{blocks}
+}
+
+Each name may be given at most once, and a \code{NULL} entry is dropped.
+Built from \code{cells} and \code{blocks} by default; supplying both
+\code{decorative} and either of those is an error.}
+
+\item{layout}{A named list of the granules that build the calendar's grid,
+ordered from finest to coarsest (see the Granule hierarchy section). Each
+entry is named by the role it plays, and a role may be used more than
+once:
+\itemize{
+\item \code{row}: stacked across time (down the panel when \code{time = "x"}), ruled
+apart by \code{ggtime.calendar.row.line}
+\item \code{pane}: stacked across time, set apart by a \code{pane_spacing} gap
+\item \code{col}: stacked along time (left to right when \code{time = "x"}), set apart
+by a \code{col_spacing} gap
+}
+
+A \code{NULL} entry is dropped, and an empty list draws the whole time range
+in a single tile. Built from \code{rows}, \code{panes} and \code{cols} by default;
+supplying both \code{layout} and any of those is an error.}
 
 \item{pane_spacing, col_spacing}{Gap between panes of rows / between
 columns, as a fraction of one row's height / one column's width.}
@@ -101,8 +135,10 @@ e.g. \code{"{cyc(day, month)}"} (a bare \code{"{day}"} is not valid)
 \item \code{NULL} (default except for \code{label_cells}/\code{label_panes}): no labels
 }
 
-Named by the time each instance starts, except a block or pane (which
-spans several rows), named by the time in the middle of the group.}
+\code{label_rows}, \code{label_panes} and \code{label_cols} label every level of
+\code{layout} in that role. The finest level of the layout (and each cell) is
+named by the time each instance starts; a coarser level or a block,
+which spans several rows, is named by the time in the middle of it.}
 
 \item{time}{A string specifying which aesthetic contains the time variable that
 should be looped over. Default is \code{"x"}.}
@@ -135,7 +171,8 @@ justified per \code{align_discrete} (see \code{\link[=scale_x_mixtime]{scale_x_m
 \section{Granule arguments}{
 
 
-\code{cells}/\code{rows}/\code{blocks}/\code{panes}/\code{cols} each accept:
+Every granule, whether given to \code{cells}/\code{rows}/\code{blocks}/\code{panes}/\code{cols} or
+as an entry of \code{decorative}/\code{layout}, accepts:
 \itemize{
 \item \code{NULL}
 \item a duration, e.g. \code{mixtime::days(1L)}
@@ -144,26 +181,52 @@ justified per \code{align_discrete} (see \code{\link[=scale_x_mixtime]{scale_x_m
 whichever calendar the time axis resolves to (from the scale's common
 chronon, or the Gregorian calendar for a plain \code{Date}/\code{POSIXct} axis)
 }
+
+\code{decorative}/\code{layout} are usually written as a \code{list()}, each entry
+resolved as above. A list held in a variable is resolved as a whole
+instead, so bare granule names may be used inside it too.
 }
 
 \section{Granule hierarchy}{
 
 
-Granules sit in a strict hierarchy: \code{col}, \code{pane}, \code{block}, \code{row}, \code{cell}.
-A granule never straddles a boundary of anything above it; a row cut
-short by a coarser boundary is left blank for the rest of its width, as
-on a printed calendar.
+A calendar's granules come in two kinds.
+
+The \code{layout} granules build the grid. Each level must be strictly coarser
+than the one before it, and its instances are cut wherever the boundary of
+a coarser level falls, so a granule never straddles a boundary of anything
+coarser: a row cut short by a coarser boundary is left blank for the rest
+of its width, as on a printed calendar. The finest level sets the window
+each tile spans along the time axis; the coarsest sets how far the
+calendar extends. Levels line up across the whole grid (and across facets):
+every second pane starts at the same row, however many rows the first pane
+of each column needed. A level given to \code{layout} that does not fit
+this hierarchy is an error, while one left at a default of \code{rows}, \code{panes}
+or \code{cols} is dropped instead.
+
+The defaults give the layout \code{list(row = week(1L), pane = month(1L), col = quarter(1L))}: weeks stacked into a month, months into a quarter, and
+quarters side by side. Some other arrangements:
+\itemize{
+\item a 3 x 4 wall calendar, months running left to right and wrapping every
+quarter: \code{list(row = cal_isoweek$week(1L), col = month(1L), pane = quarter(1L))}
+\item weeks ruled into months with no gap between them: \code{list(row = week(1L), row = month(1L), col = quarter(1L))}
+\item a year planner, one row per month: \code{list(row = month(1L))}
+}
+
+The \code{decorative} granules mark the calendar out without changing its
+layout: \code{cell} divides each row, and \code{block} outlines groups of cells with
+a rule stepping between rows.
 }
 
 \section{Breaks and labels}{
 
 
 The time axis is broken at every \code{cells} boundary and labelled as a
-position within the \code{rows} cycle (e.g. "Mon", "Tue", ...), unless
-\code{breaks}/\code{labels}/\code{time_breaks}/\code{time_labels} are set explicitly (see
-\code{\link[=scale_x_mixtime]{scale_x_mixtime()}}). Falls back to the scale's own breaks when \code{cells}
-or \code{rows} is \code{NULL}, \code{cells} can't cut the axis, or a row holds too many
-cells to name individually.
+position within the cycle of the finest \code{layout} level (e.g. "Mon", "Tue",
+...), unless \code{breaks}/\code{labels}/\code{time_breaks}/\code{time_labels} are set
+explicitly (see \code{\link[=scale_x_mixtime]{scale_x_mixtime()}}). Falls back to the scale's own breaks
+when there are no cells or no layout, \code{cells} can't cut the axis, or a row
+holds too many cells to name individually.
 }
 
 \section{Theming}{
@@ -171,9 +234,9 @@ cells to name individually.
 
 Each granule has its own theme elements, \verb{ggtime.calendar.<granule>.line},
 \code{.background} and \code{.text} (\verb{<granule>} = \code{cell}, \code{row}, \code{block}, \code{pane} or
-\code{col}), inheriting from \code{panel.grid}, \code{panel.background} and \code{text}. The
-panel's own grid is not drawn; the \code{cell} granule rules the time axis
-instead.
+\code{col}), inheriting from \code{panel.grid}, \code{panel.background} and \code{text}. Every
+\code{layout} level is styled by the elements of its role. The panel's own grid
+is not drawn; the \code{cell} granule rules the time axis instead.
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{+ theme(
   ggtime.calendar.block.line = element_line(linewidth = 1, linetype = "22"),
@@ -212,6 +275,21 @@ ggplot(pedestrian_2015, aes(x = Time, y = Count, color = Sensor)) +
     legend.position = "bottom",
     axis.text.y = element_blank(), axis.ticks.y = element_blank()
   )
+
+# A wall calendar: ISO weeks within months, three months to a row of the
+# page and a quarter per row.
+ggplot(pedestrian_2015, aes(x = Time, y = Count)) +
+  geom_line() +
+  coord_calendar(
+    layout = list(
+      row = cal_isoweek$week(1L),
+      col = month(1L),
+      pane = quarter(1L)
+    ),
+    label_panes = NULL,
+    label_cols = "{cyc(month, year, label = TRUE)}"
+  ) +
+  theme(axis.text = element_blank(), axis.ticks = element_blank())
 }
 
 }

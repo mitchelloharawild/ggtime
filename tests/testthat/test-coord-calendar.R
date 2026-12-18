@@ -401,9 +401,12 @@ test_that("panes are aligned across the calendar's columns", {
   # separates the same two months in every column. January, February, April and
   # May need five rows each once split; March and June need six and five, so
   # the third pane takes six.
-  expect_equal(coord$.grid$pane_rows, c(5L, 5L, 6L))
+  # The slot of each pane ordinal holds that many rows, and each column holds
+  # three panes, the two columns side by side.
+  expect_equal(coord$.grid$counts, list(c(5L, 5L, 6L), c(3L, 3L), 2L))
   expect_equal(coord$.grid$n_row, 16L)
-  expect_equal(coord$.grid$row_pane, rep(1:3, c(5L, 5L, 6L)))
+  # The two gaps fall after the fifth and tenth rows.
+  expect_equal(which(coord$.grid$geometry$across$gap > 0), c(5L, 10L))
 })
 
 test_that("calendar_pieces cuts a row at every coarser boundary", {
@@ -413,41 +416,41 @@ test_that("calendar_pieces cuts a row at every coarser boundary", {
   col_cuts <- c(0, 10, 20)
   row_cuts <- seq(0, 21, by = 3)
   pane_cuts <- seq(0, 20, by = 5)
+  levels <- list(row_cuts, pane_cuts, col_cuts)
   # The row grid rounds out to 21, but the calendar closes with its columns:
   # the rest of that row is time no column of it has room for.
-  close <- calendar_close(col_cuts, row_cuts, pane_cuts, NULL, has_col = TRUE)
+  close <- calendar_close(col_cuts, levels, has_top = TRUE)
   expect_equal(close, 20)
 
-  pieces <- calendar_pieces(
-    col_cuts = col_cuts,
-    row_cuts = row_cuts,
-    pane_cuts = pane_cuts,
-    block_cuts = NULL,
-    close = close
-  )
+  pieces <- calendar_pieces(levels, row_cuts, col_cuts, close)
 
   # A piece per row of each column, cut wherever a column or pane starts.
   expect_equal(pieces$cuts, c(0, 3, 5, 6, 9, 10, 12, 15, 18, 20))
   # Each is folded onto the row it is a part of, not onto its own start, so a
   # piece cut short still measures where in the row it sits.
   expect_equal(pieces$origins, c(0, 3, 3, 6, 9, 9, 12, 15, 18))
-  expect_equal(pieces$col, c(1L, 1L, 1L, 1L, 1L, 2L, 2L, 2L, 2L))
-  # Panes and rows are counted within the column, so the grid can align the
-  # second pane of every column at the same row.
-  expect_equal(pieces$pane, c(1L, 1L, 2L, 2L, 2L, 1L, 1L, 2L, 2L))
-  expect_equal(pieces$pane_row, c(1L, 2L, 1L, 2L, 3L, 1L, 2L, 1L, 2L))
+  # Columns, panes within a column and rows within a pane are each counted
+  # within their parent, so the grid can align the second pane of every
+  # column at the same row.
+  expect_equal(pieces$ord[[3]], c(1L, 1L, 1L, 1L, 1L, 2L, 2L, 2L, 2L))
+  expect_equal(pieces$ord[[2]], c(1L, 1L, 2L, 2L, 2L, 1L, 1L, 2L, 2L))
+  expect_equal(pieces$ord[[1]], c(1L, 2L, 1L, 2L, 3L, 1L, 2L, 1L, 2L))
   expect_equal(
-    pieces$pane_start,
+    pieces$start[[2]],
     c(TRUE, FALSE, TRUE, FALSE, FALSE, TRUE, FALSE, TRUE, FALSE)
   )
-  expect_null(pieces$block_start)
 
   # Two rows in the first pane of either column and three in the second, so the
   # grid is five rows deep and each column's second pane starts at the third.
-  expect_equal(calendar_pane_rows(pieces), c(2L, 3L))
+  counts <- calendar_piece_counts(pieces)
+  expect_equal(counts, list(c(2L, 3L), c(2L, 2L), 2L))
+  geometry <- calendar_grid_geometry(c("row", "pane", "col"), counts)
   expect_equal(
-    calendar_piece_rows(pieces, c(2L, 3L)),
-    c(1L, 2L, 3L, 4L, 5L, 1L, 2L, 3L, 4L)
+    calendar_piece_tracks(pieces, geometry),
+    list(
+      row = c(1L, 2L, 3L, 4L, 5L, 1L, 2L, 3L, 4L),
+      col = rep(1:2, c(5L, 4L))
+    )
   )
 })
 
@@ -460,31 +463,25 @@ test_that("cuts a second apart survive on a modern time axis", {
   col_cuts <- epoch + c(0, 60, 120)
   row_cuts <- epoch + seq(0, 120, by = 1)
 
-  close <- calendar_close(col_cuts, row_cuts, NULL, NULL, has_col = TRUE)
+  levels <- list(row_cuts, NULL, col_cuts)
+  close <- calendar_close(col_cuts, levels, has_top = TRUE)
   expect_equal(close, epoch + 120)
 
-  pieces <- calendar_pieces(
-    col_cuts = col_cuts,
-    row_cuts = row_cuts,
-    pane_cuts = NULL,
-    block_cuts = NULL,
-    close = close
-  )
+  pieces <- calendar_pieces(levels, row_cuts, col_cuts, close)
   # A one-second row of each of the two one-minute columns.
   expect_equal(length(pieces$cuts) - 1L, 120L)
-  expect_equal(calendar_pane_rows(pieces), 60L)
-  expect_equal(pieces$col, rep(1:2, each = 60L))
+  expect_equal(calendar_piece_counts(pieces), list(60L, c(1L, 1L), 2L))
+  expect_equal(pieces$ord[[3]], rep(1:2, each = 60L))
 
   # The other half of the contract: a boundary reached by flooring at two
   # different granules can differ in the last bit or two (1e-6 here is a few
   # ULPs at this epoch), and those two cuts must still count as one rather
   # than opening a row of nothing.
   nudged <- calendar_pieces(
-    col_cuts = col_cuts,
-    row_cuts = row_cuts,
-    pane_cuts = NULL,
-    block_cuts = col_cuts + 1e-6,
-    close = close
+    list(row_cuts, col_cuts + 1e-6, col_cuts),
+    row_cuts,
+    col_cuts,
+    close
   )
   expect_equal(nudged$cuts, pieces$cuts)
 })
@@ -513,18 +510,12 @@ test_that("a calendar of one-second rows is laid out row by row", {
 })
 
 test_that("calendar_close() falls back to `end` when no cut reaches it", {
-  # Every current caller guarantees a cut at or past `end`, but if `row_cuts`,
-  # `pane_cuts` and `block_cuts` are all absent and `has_col = FALSE` drops
-  # `col_cuts` too, the filtered vector is empty. `min()` on that would
-  # silently return `Inf`; the guard should return `end` instead.
+  # Every current caller guarantees a cut at or past `end`, but if every
+  # level is absent and `has_top = FALSE` drops `top_cuts` too, the filtered
+  # vector is empty. `min()` on that would silently return `Inf`; the guard
+  # should return `end` instead.
   col_cuts <- c(0, 10, 20)
-  close <- calendar_close(
-    col_cuts,
-    row_cuts = NULL,
-    pane_cuts = NULL,
-    block_cuts = NULL,
-    has_col = FALSE
-  )
+  close <- calendar_close(col_cuts, list(NULL, NULL), has_top = FALSE)
   expect_equal(close, 20)
   expect_false(is.infinite(close))
 })
@@ -953,7 +944,7 @@ test_that("decoration that cannot be drawn as geometry is copied per tile", {
   )
 })
 
-test_that("a block rule replaces the row rule at the boundary it falls on", {
+test_that("a block is outlined by a stepped rule rather than cutting rows", {
   df <- calendar_data()
   built <- ggplot_build(
     ggplot(df, aes(x = time, y = value)) +
@@ -961,27 +952,77 @@ test_that("a block rule replaces the row rule at the boundary it falls on", {
       coord_calendar(
         rows = mixtime::weeks(1L),
         blocks = mixtime::months(1L),
-        # A default monthly pane would gap this boundary instead of ruling it.
+        # A default monthly pane would gap this boundary instead.
         panes = NULL,
         cols = NULL
       )
   )
   coord <- built$plot$coordinates
   params <- built$layout$panel_params[[1]]
+  layout <- coord$grid_layout(params)
   bg <- coord$render_bg(params, calendar_theme())
 
+  # Six weeks from Monday 7 April: the block boundary on Thursday 1 May no
+  # longer cuts the week it falls in, so there are six rows, each ruled.
+  expect_equal(coord$.grid$n_row, 6L)
   rules <- calendar_grobs(bg)
-  row_rule <- rules[["ggtime.calendar.row.line"]]
-  block_rule <- rules[["ggtime.calendar.block.line"]]
+  expect_length(rules[["ggtime.calendar.row.line"]]$id.lengths, 5L)
 
-  # Five interior boundaries between six rows, each ruled exactly once.
-  expect_equal(
-    length(row_rule$id.lengths) + length(block_rule$id.lengths),
-    coord$.grid$n_row - 1L
+  # One staircase: along the top of the fourth row from Thursday, across that
+  # row at Thursday, and along its bottom up to Thursday.
+  block <- rules[["ggtime.calendar.block.line"]]
+  expect_equal(block$id.lengths, 4L)
+  f <- 3 / 7
+  top <- layout$row$y[4] + layout$row$height[4]
+  bottom <- layout$row$y[4]
+  expect_equal(as.numeric(block$x), c(1, f, f, 0))
+  expect_equal(as.numeric(block$y), c(top, top, bottom, bottom))
+})
+
+test_that("a block's stepped rule follows the grid when flipped", {
+  df <- calendar_data()
+  rule <- function(time_aes) {
+    mapping <- if (time_aes == "x") aes(time, value) else aes(value, time)
+    built <- ggplot_build(
+      ggplot(df, mapping) +
+        geom_line() +
+        coord_calendar(
+          rows = mixtime::weeks(1L),
+          blocks = mixtime::months(1L),
+          panes = NULL,
+          cols = NULL,
+          time = time_aes
+        )
+    )
+    bg <- built$plot$coordinates$render_bg(
+      built$layout$panel_params[[1]],
+      calendar_theme()
+    )
+    block <- calendar_grobs(bg)[["ggtime.calendar.block.line"]]
+    list(x = as.numeric(block$x), y = as.numeric(block$y))
+  }
+  flat <- rule("x")
+  flipped <- rule("y")
+  # Rows are reflected onto `x` (the first at the left), while time still runs
+  # up the panel within a row.
+  expect_equal(flipped$x, 1 - flat$y)
+  expect_equal(flipped$y, flat$x)
+})
+
+test_that("a block boundary at a layout boundary leaves no rule over empty tiles", {
+  # A block per month over a pane per month: every block boundary falls where a
+  # pane gap already separates the two, so no staircase is drawn.
+  df <- data.frame(time = as.Date("2025-01-06") + 0:167, value = 1)
+  built <- ggplot_build(
+    ggplot(df, aes(x = time, y = value)) +
+      geom_line() +
+      coord_calendar(blocks = mixtime::months(1L))
   )
-  expect_equal(length(block_rule$id.lengths), 1L)
-  # The two never coincide.
-  expect_false(any(as.numeric(block_rule$y) %in% as.numeric(row_rule$y)))
+  bg <- built$plot$coordinates$render_bg(
+    built$layout$panel_params[[1]],
+    calendar_theme()
+  )
+  expect_false("ggtime.calendar.block.line" %in% calendar_rule_names(bg))
 })
 
 test_that("pane gaps replace the rules they separate", {
@@ -1002,13 +1043,13 @@ test_that("pane gaps replace the rules they separate", {
   coord <- built$plot$coordinates
   params <- built$layout$panel_params[[1]]
 
-  expect_false(is.null(coord$.grid$row_pane))
-  expect_equal(length(coord$.grid$row_pane), coord$.grid$n_row)
+  across <- coord$.grid$geometry$across
+  expect_equal(length(across$owner), coord$.grid$n_row - 1L)
 
   layout <- coord$grid_layout(params)
   gaps <- layout$row$y[-coord$.grid$n_row] -
     (layout$row$y[-1] + layout$row$height[-1])
-  expect_equal(sum(gaps > 1e-9), sum(diff(coord$.grid$row_pane) != 0L))
+  expect_equal(gaps > 1e-9, across$owner == "pane")
 
   # `block` and `pane` are the same granule here, so every block boundary is
   # already separated by a gap and no block rule is left to draw.
@@ -1054,8 +1095,19 @@ test_that("coord_calendar defaults produce a sensible layout without arguments",
   expect_true(all(transformed$y >= 0 & transformed$y <= 1))
 })
 
-test_that("calendar_layout tiles the panel seamlessly without spacing", {
-  layout <- calendar_layout(n_row = 4L, n_col = 3L)
+#' The grid geometry of a simple rows-in-panes-in-columns calendar
+#' @param pane_rows The rows of each pane, every column alike.
+#' @noRd
+test_geometry <- function(pane_rows, n_col, spacing = list()) {
+  calendar_grid_geometry(
+    c("row", "pane", "col"),
+    list(pane_rows, rep(length(pane_rows), n_col), n_col),
+    spacing
+  )
+}
+
+test_that("calendar_grid_geometry tiles the panel seamlessly without spacing", {
+  layout <- test_geometry(4L, 3L)$layout
 
   expect_equal(layout$col$width, rep(1 / 3, 3))
   expect_equal(layout$col$x, c(0, 1 / 3, 2 / 3))
@@ -1068,33 +1120,45 @@ test_that("calendar_layout tiles the panel seamlessly without spacing", {
   expect_equal(max(layout$row$y + layout$row$height), 1)
 })
 
-test_that("calendar_layout spaces tiles by a fraction of a tile", {
+test_that("calendar_grid_geometry spaces tiles by a fraction of a tile", {
   # Two columns with a quarter-tile gap: 2 tiles + 0.25 of a tile spans 1.
-  layout <- calendar_layout(1L, 2L, spacing = list(col = 0.25))
+  layout <- test_geometry(1L, 2L, list(col = 0.25))$layout
   expect_equal(layout$col$width, rep(1 / 2.25, 2))
   expect_equal(layout$col$x, c(0, 1.25 / 2.25))
   expect_equal(max(layout$col$x + layout$col$width), 1)
 
   # Pane gaps land only between rows of different panes, so four rows in two
   # panes take a single gap.
-  layout <- calendar_layout(
-    4L,
-    1L,
-    row_pane = c(1L, 1L, 2L, 2L),
-    spacing = list(pane = 0.5)
-  )
+  layout <- test_geometry(c(2L, 2L), 1L, list(pane = 0.5))$layout
   expect_equal(layout$row$height, rep(1 / 4.5, 4))
   expect_equal(diff(rev(layout$row$y)), c(1, 1.5, 1) / 4.5)
   expect_equal(max(layout$row$y + layout$row$height), 1)
   expect_equal(min(layout$row$y), 0)
 
   # Spacing with every row in its own pane gaps every row.
-  layout <- calendar_layout(3L, 1L, row_pane = 1:3, spacing = list(pane = 0.5))
+  layout <- test_geometry(c(1L, 1L, 1L), 1L, list(pane = 0.5))$layout
   expect_equal(layout$row$height, rep(1 / 4, 3))
 })
 
+test_that("calendar_grid_geometry aligns slots across their parents", {
+  # A wall calendar: weeks stacked down a month, months side by side in a
+  # quarter, quarters stacked down the page. Every month slot takes the most
+  # weeks any month in that place needs, so all rows line up across a page.
+  geometry <- calendar_grid_geometry(
+    c("row", "col", "pane"),
+    list(c(5L, 6L, 5L), c(3L, 3L), 2L),
+    list(pane = 0.5, col = 0.1)
+  )
+  # Two quarters of six rows each, and three columns.
+  expect_equal(geometry$across$offset, c(0:5, 6.5 + 0:5))
+  expect_equal(geometry$along$offset, c(0, 1.1, 2.2))
+  # The boundary between quarters belongs to the pane, the rest to rows.
+  expect_equal(geometry$across$owner, rep(c("row", "pane", "row"), c(5, 1, 5)))
+  expect_equal(geometry$along$owner, c("col", "col"))
+})
+
 test_that("calendar_dim_tracks turns gaps into empty tracks", {
-  layout <- calendar_layout(1L, 3L)
+  layout <- test_geometry(1L, 3L)$layout
   # A seamless layout is all tile and no filler, so the axis gtable is
   # unchanged from the equal `1 / n` division it used to compute itself.
   track <- calendar_dim_tracks(layout$col, reverse = FALSE)
@@ -1102,7 +1166,7 @@ test_that("calendar_dim_tracks turns gaps into empty tracks", {
   expect_true(all(track$tile))
 
   track <- calendar_dim_tracks(
-    calendar_layout(1L, 2L, spacing = list(col = 0.25))$col,
+    test_geometry(1L, 2L, list(col = 0.25))$layout$col,
     reverse = FALSE
   )
   expect_equal(track$tile, c(TRUE, FALSE, TRUE))
@@ -1112,7 +1176,7 @@ test_that("calendar_dim_tracks turns gaps into empty tracks", {
   # Reversed, tracks are ordered downwards from the top of the panel, so the
   # first row of the calendar comes first.
   track <- calendar_dim_tracks(
-    calendar_layout(3L, 1L, row_pane = c(1L, 1L, 2L), list(pane = 1))$row,
+    test_geometry(c(2L, 1L), 1L, list(pane = 1))$layout$row,
     reverse = TRUE
   )
   expect_equal(track$tile, c(TRUE, TRUE, FALSE, TRUE))
@@ -1233,6 +1297,23 @@ granule_background <- function(bg, granule) {
   )
 }
 
+#' Does every rect lie within a single column of the grid?
+#' @noRd
+within_one_column <- function(rects, layout) {
+  left <- layout$col$x
+  right <- layout$col$x + layout$col$width
+  all(vapply(
+    seq_len(nrow(rects)),
+    function(i) {
+      any(
+        rects$x[i] >= left - 1e-9 &
+          rects$x[i] + rects$width[i] <= right + 1e-9
+      )
+    },
+    logical(1)
+  ))
+}
+
 #' The name of every grob of a tree, in the order it is drawn
 #' @noRd
 draw_order <- function(grob) {
@@ -1309,16 +1390,15 @@ test_that("a granule background covers the instances it fills", {
   expect_null(plot$params$granule_instances$col)
   layout <- plot$coord$grid_layout(plot$params)
 
-  # A column's fill spans the whole of the first row it heads.
+  # A column's fill covers every tile the column holds, as a pane's does.
   col <- granule_background(
     plot$coord$render_bg(plot$params, granule_fill_theme("col")),
     "col"
   )
-  expect_equal(nrow(col), length(layout$col$x))
-  expect_equal(col$x, layout$col$x)
-  expect_equal(col$width, layout$col$width)
-  expect_equal(col$y, rep(layout$row$y[1], nrow(col)))
-  expect_equal(col$height, rep(layout$row$height[1], nrow(col)))
+  expect_equal(nrow(col), length(plot$params$pieces$cuts) - 1L)
+  expect_setequal(col$x, layout$col$x)
+  expect_setequal(col$width, layout$col$width)
+  expect_setequal(col$height, layout$row$height)
 
   # A pane's fill covers every row the pane holds, one rect per row, rather
   # than only the row it begins at -- see "a group's background covers every
@@ -1354,11 +1434,12 @@ test_that("a group's background covers every row it spans", {
   plot <- every_granule_calendar()
   params <- plot$params
   layout <- plot$coord$grid_layout(params)
-  rows <- plot$coord$piece_rows(params)
-  cols <- params$pieces$col
+  tracks <- plot$coord$piece_tracks(params)
+  rows <- tracks$row
+  cols <- tracks$col
   tile <- function(x, y) paste(round(x, 9), round(y, 9))
 
-  for (granule in c("pane", "block")) {
+  for (granule in c("pane", "col")) {
     bg <- granule_background(
       plot$coord$render_bg(params, granule_fill_theme(granule)),
       granule
@@ -1375,7 +1456,7 @@ test_that("a group's background covers every row it spans", {
     expect_setequal(bg$width, layout$col$width)
     expect_setequal(bg$height, layout$row$height)
 
-    # January is a pane (and a block) of five rows: all five are filled.
+    # January's five rows are all filled.
     first <- groups$piece[1]
     expect_equal(
       sum(tile(bg$x, bg$y) %in% tile(layout$col$x[1], layout$row$y[1:5])),
@@ -1384,21 +1465,29 @@ test_that("a group's background covers every row it spans", {
     expect_equal(rows[first], 1L)
   }
 
+  # A block covers the same rows, in one segment per row it spans, each
+  # inside a single column.
+  block <- granule_background(
+    plot$coord$render_bg(params, granule_fill_theme("block")),
+    "block"
+  )
+  expect_setequal(round(block$y, 9), round(layout$row$y[rows], 9))
+  expect_true(within_one_column(block, layout))
+
   # The instance table itself still holds one instance per group, placed at
   # the group's first row -- so one label per group, where the extent above
   # would otherwise have multiplied them.
   panes <- params$granule_instances$pane
-  expect_equal(nrow(panes), sum(params$pieces$pane_start))
+  expect_equal(nrow(panes), sum(params$pieces$start[[2]]))
   expect_length(
     calendar_labels(plot$coord$render_fg(params, calendar_theme()), "pane"),
     nrow(panes)
   )
 })
 
-test_that("a group's fill covers its rows while its rule keeps to the first", {
-  # Blocks without panes, so that the block boundary is ruled rather than
-  # gapped (see "a block rule replaces the row rule at the boundary it falls
-  # on"), and the rule can be compared against the fill it now sits inside.
+test_that("a block's fill covers part rows, while its label keeps to the first", {
+  # Blocks no longer cut rows, so a block starting part way through a week
+  # fills only the part of that week it holds.
   built <- ggplot_build(
     ggplot(calendar_data(), aes(x = time, y = value)) +
       geom_line() +
@@ -1413,29 +1502,21 @@ test_that("a group's fill covers its rows while its rule keeps to the first", {
   coord <- built$plot$coordinates
   params <- built$layout$panel_params[[1]]
   layout <- coord$grid_layout(params)
-  rows <- coord$piece_rows(params)
-  first <- which(params$pieces$block_start)
 
-  bg <- coord$render_bg(params, granule_fill_theme("block"))
-  fill <- granule_background(bg, "block")
-  # Two blocks (April and May) over six rows, and every row is filled.
-  expect_equal(length(first), 2L)
-  expect_equal(nrow(fill), length(rows))
-  expect_setequal(fill$y, layout$row$y)
-
-  # The rule still marks only where the second block starts: one rule, at the
-  # boundary above that block's first row, rather than one per row filled.
-  rule <- calendar_grobs(coord$render_bg(params, calendar_theme()))[[
-    "ggtime.calendar.block.line"
-  ]]
-  expect_equal(
-    unique(as.numeric(rule$y)),
-    layout$row$y[rows[first[2]] - 1L]
+  fill <- granule_background(
+    coord$render_bg(params, granule_fill_theme("block")),
+    "block"
   )
-  # And one label per block, not one per row.
+  # Six rows, the fourth split at Thursday 1 May into April and May.
+  expect_equal(nrow(fill), 7L)
+  expect_setequal(fill$y, layout$row$y)
+  split <- fill[abs(fill$y - layout$row$y[4]) < 1e-9, ]
+  expect_equal(sort(split$width), c(3, 4) / 7)
+
+  # One label per block, not one per row.
   expect_length(
     calendar_labels(coord$render_fg(params, calendar_theme()), "block"),
-    length(first)
+    2L
   )
 })
 
@@ -1460,14 +1541,14 @@ test_that("a group's background stops at a column boundary", {
   params <- built$layout$panel_params[[1]]
   layout <- coord$grid_layout(params)
 
-  expect_equal(sum(params$pieces$block_start), length(layout$col$x))
+  blocks <- calendar_instances(params, "block")
+  expect_equal(sum(blocks$first), length(layout$col$x))
   fill <- granule_background(
     coord$render_bg(params, granule_fill_theme("block")),
     "block"
   )
-  expect_equal(nrow(fill), length(params$pieces$col))
-  expect_setequal(fill$x, layout$col$x)
-  expect_setequal(fill$width, layout$col$width)
+  expect_gte(nrow(fill), length(params$pieces$cuts) - 1L)
+  expect_true(within_one_column(fill, layout))
 })
 
 test_that("a group's background leaves the gaps within it clear", {
@@ -1491,8 +1572,9 @@ test_that("a group's background leaves the gaps within it clear", {
   coord <- built$plot$coordinates
   params <- built$layout$panel_params[[1]]
   layout <- coord$grid_layout(params)
-  rows <- coord$piece_rows(params)
-  cols <- params$pieces$col
+  tracks <- coord$piece_tracks(params)
+  rows <- tracks$row
+  cols <- tracks$col
   tile <- function(x, y) paste(round(x, 9), round(y, 9))
 
   # The grid gaps rows within a block, and the second column is a row short of
@@ -1506,11 +1588,9 @@ test_that("a group's background leaves the gaps within it clear", {
     coord$render_bg(params, granule_fill_theme("block")),
     "block"
   )
-  expect_equal(nrow(fill), length(cols))
-  expect_setequal(
-    tile(fill$x, fill$y),
-    tile(layout$col$x[cols], layout$row$y[rows])
-  )
+  expect_gte(nrow(fill), length(cols))
+  expect_setequal(round(fill$y, 9), round(layout$row$y[rows], 9))
+  expect_true(within_one_column(fill, layout))
   # No rect is taller than one row, so nothing is painted over a gap or over
   # the row the shorter column never filled.
   expect_setequal(fill$height, layout$row$height)
@@ -1604,6 +1684,33 @@ weekless_calendar <- function() {
   mixtime::new_calendar(inherit = mixtime::cal_gregorian, name = "cal_weekless")
 }
 
+#' The granule specs of a plain weekly/monthly calendar
+#'
+#' `CoordCalendar$granule_specs()` in miniature, written out rather than taken
+#' from a coord so that the free functions below can be exercised without one.
+#' @noRd
+test_granule_specs <- function(
+  cells = quo(mixtime::days(1L)),
+  rows = quo(week(1L)),
+  blocks = quo(NULL),
+  panes = quo(NULL),
+  cols = quo(mixtime::months(1L))
+) {
+  list(
+    layout = calendar_layout_specs(
+      rows = rows,
+      rows_missing = TRUE,
+      panes = panes,
+      cols = cols,
+      cols_missing = FALSE
+    ),
+    decorative = list(
+      cell = list(quo = cells, name = "cells"),
+      block = list(quo = blocks, name = "blocks")
+    )
+  )
+}
+
 #' The granules a built calendar resolved for one of its panels
 #'
 #' The resolved granules are per-panel state rather than input, so they travel
@@ -1619,9 +1726,32 @@ built_granules <- function(built, panel = 1L) {
   } else {
     built$layout$panel_scales_y
   }
-  calendar_resolve_granules(
+  flat_granules(calendar_resolve_granules(
     coord$granule_specs(),
     time_scale_calendar(scales[[panel]])
+  ))
+}
+
+#' Resolved granules by the shorthand argument each came from
+#'
+#' The first layout level in each role stands in for `rows`/`panes`/`cols`.
+#' @noRd
+flat_granules <- function(granules) {
+  role <- function(r) {
+    for (level in granules$layout) {
+      if (identical(level$role, r)) {
+        return(level)
+      }
+    }
+    NULL
+  }
+  list(
+    cells = granules$cell,
+    rows = role("row")$granule,
+    blocks = granules$block,
+    panes = role("pane")$granule,
+    cols = role("col")$granule,
+    pane_default = isTRUE(role("pane")$is_default)
   )
 }
 
@@ -1658,9 +1788,8 @@ test_that("a bare granule token resolves against the axis's own calendar", {
 })
 
 test_that("a namespace-qualified granule or duration bypasses the calendar mask", {
-  # `week` is not a Gregorian granule (see the next test), but an explicit
-  # `cal_isoweek$week(1L)` -- or a plain duration -- is unaffected by the
-  # calendar the axis itself uses, and means exactly what it says.
+  # An explicit `cal_isoweek$week(1L)` -- or a plain duration -- is unaffected
+  # by the calendar the axis itself uses, and means exactly what it says.
   built <- ggplot_build(
     ggplot(calendar_data(), aes(x = time, y = value)) +
       geom_line() +
@@ -1721,11 +1850,16 @@ test_that("a granule token missing from the calendar errors with a hint", {
 })
 
 test_that("typed and defaulted week rows are ISO weeks for Gregorian time", {
-  p <- ggplot(calendar_data(), aes(x = time, y = value)) + geom_line()
+  df <- calendar_data()
+  p <- ggplot(df, aes(x = time, y = value)) + geom_line()
   iso <- mixtime::cal_isoweek$week(1L)
 
   typed <- ggplot_build(p + coord_calendar(rows = week(1L)))
   expect_equal(built_granules(typed)$rows, iso)
+
+  expect_no_error(ggplot_build(
+    p + coord_calendar(layout = list(row = week(1L), col = month(1L)))
+  ))
 
   # Civil time has no months, so only the week itself is resolvable
   expect_equal(
@@ -1745,10 +1879,9 @@ test_that("a calendar without weeks has no rows by default", {
   )
   granules <- built_granules(built)
   expect_null(granules$rows)
-  expect_s3_class(granules$panes, "mixtime::tu_month")
 
   # The month panes are kept, and each forms a row
-  expect_true(length(built$layout$panel_params[[1]]$pane_cuts) > 0)
+  expect_s3_class(granules$panes, "mixtime::tu_month")
 })
 
 test_that("coord_calendar rejects spacing that is not a fraction", {
@@ -1913,7 +2046,7 @@ test_that("a defaulted panes value gives way where it does not fit", {
   p <- ggplot(df, aes(x = time, y = value)) + geom_line()
 
   pane_cuts_of <- function(plot) {
-    ggplot_build(plot)$layout$panel_params[[1]]$pane_cuts
+    ggplot_build(plot)$layout$panel_params[[1]]$level_cuts[[2]]
   }
 
   # The monthly default is dropped rather than erroring, both where `rows` is
@@ -1933,7 +2066,7 @@ test_that("an explicit panes matching the default behaves like the default", {
   p <- ggplot(df, aes(x = time, y = value)) + geom_line()
 
   pane_cuts_of <- function(plot) {
-    ggplot_build(plot)$layout$panel_params[[1]]$pane_cuts
+    ggplot_build(plot)$layout$panel_params[[1]]$level_cuts[[2]]
   }
 
   # Passing the default value explicitly used to hit the error path
@@ -1964,7 +2097,7 @@ test_that("an explicit panes matching the default behaves like the default", {
   )
   expect_no_error(ggplot_build(p + wrapped))
   expect_null(
-    ggplot_build(p + wrapped)$layout$panel_params[[1]]$pane_cuts
+    ggplot_build(p + wrapped)$layout$panel_params[[1]]$level_cuts[[2]]
   )
 
   # A genuinely explicit, incompatible `panes` must still error -- the
@@ -2062,13 +2195,14 @@ test_that("granule instances land where the data they name does", {
   layout <- coord$grid_layout(params)
 
   cells <- params$granule_instances$cell
+  col <- coord$piece_tracks(params)$col[cells$piece]
   drawn <- coord$transform(
     data.frame(x = as.numeric(cells$time), y = 1),
     params
   )
   expect_equal(
     drawn$x,
-    layout$col$x[cells$col] + layout$col$width[cells$col] * cells$start
+    layout$col$x[col] + layout$col$width[col] * cells$start
   )
 })
 
@@ -2095,22 +2229,22 @@ test_that("granule instances describe each column's own times", {
   # Rows tile their column end to end. The first picks up where the column
   # itself starts -- a Saturday, part way through the week February opens in --
   # and the rest are whole weeks of the shared grid.
-  feb <- vctrs::vec_slice(rows, rows$col == 2L)
+  rows_col <- built$plot$coordinates$piece_tracks(params)$col[rows$piece]
+  feb <- vctrs::vec_slice(rows, rows_col == 2L)
   expect_equal(feb$time[1], as.Date("2025-02-01"))
   expect_equal(unique(diff(as.numeric(feb$time[-1]))), 7)
   expect_equal(feb$start, c(5 / 7, 0, 0, 0, 0))
   expect_equal(feb$end, c(1, 1, 1, 1, 5 / 7))
 
-  # A column is named by its own start rather than by the shared row grid it
-  # inherits, which begins at the start of the week the column falls in.
+  # A column, as a coarser level than the rows, is named by the middle of its
+  # own span rather than by the shared row grid it inherits.
   cols <- params$granule_instances$col
-  expect_equal(
-    cols$time,
-    seq(as.Date("2025-01-01"), as.Date("2025-06-01"), by = "1 month")
-  )
-  # One block per column here, named from within the month it groups even
-  # though its first row starts a day or two either side of the boundary.
+  expect_equal(format(cols$time, "%m"), sprintf("%02d", 1:6))
+  expect_true(all(as.integer(format(cols$time, "%d")) %in% 14:16))
+  # One block per column here (each labelled in its first segment), named
+  # from within the month it groups.
   blocks <- params$granule_instances$block
+  blocks <- vctrs::vec_slice(blocks, blocks$first)
   expect_equal(nrow(blocks), nrow(cols))
   expect_equal(
     format(blocks$time, "%m"),
@@ -2146,10 +2280,13 @@ test_that("a granule grouping rows is labelled against the row it starts", {
   expect_equal(nrow(panes), 6L)
   expect_equal(panes$start, rep(0, 6L))
   expect_equal(panes$end, rep(1, 6L))
-  expect_equal(
-    params$granule_instances$block[c("start", "end")],
-    panes[c("start", "end")]
-  )
+  # A block no longer cuts rows, so its label sits in the part of the row
+  # the block itself fills, from the day it starts to the end of the row.
+  blocks <- params$granule_instances$block
+  blocks <- vctrs::vec_slice(blocks, blocks$first)
+  expect_equal(nrow(blocks), 6L)
+  expect_equal(blocks$end, rep(1, 6L))
+  expect_equal(blocks$start[1], 2 / 7)
 
   # Which lands every label the same distance into the column it opens -- the
   # element's own margin, `hjust = 0` justifying it against the column's left
@@ -2166,7 +2303,7 @@ test_that("a granule grouping rows is labelled against the row it starts", {
   at <- grid::convertX(label$x, "npc", valueOnly = TRUE)
   layout <- coord$grid_layout(params)
   expect_equal(
-    at - layout$col$x[panes$col],
+    at - layout$col$x[coord$piece_tracks(params)$col[panes$piece]],
     rep(at[1], nrow(panes))
   )
 })
@@ -2351,7 +2488,7 @@ test_that("repeated axes leave a track for a pane gap", {
 
   v <- coord$render_axis_v(params, calendar_theme())[[1]]
   # One track per row, plus one for each gap between panes.
-  gaps <- sum(diff(coord$.grid$row_pane) != 0L)
+  gaps <- sum(coord$.grid$geometry$across$gap > 0)
   expect_equal(length(v$heights), coord$.grid$n_row + gaps)
   expect_equal(sum(as.numeric(v$heights)), 1)
   # The label sets themselves are as tall as the rows they belong to, and the
@@ -2371,42 +2508,10 @@ test_that("coord_calendar is unsupported for non-cartesian coords", {
   )
 })
 
-#' The granule specs of a plain weekly/monthly calendar
-#'
-#' `CoordCalendar$granule_specs()` in miniature, written out rather than taken
-#' from a coord so that the free functions below can be exercised without one.
-#' @noRd
-test_granule_specs <- function(
-  cells = quo(mixtime::days(1L)),
-  rows = quo(week(1L)),
-  blocks = quo(NULL),
-  panes = quo(NULL),
-  cols = quo(mixtime::months(1L))
-) {
-  list(
-    cells = list(quo = cells),
-    rows = list(
-      quo = rows,
-      is_default = TRUE,
-      unit = "week",
-      fallback = quo(NULL)
-    ),
-    blocks = list(quo = blocks),
-    panes = list(quo = panes, default = quo(month(1L))),
-    cols = list(quo = cols)
-  )
-}
-
 #' A grid environment, as `CoordCalendar$setup_params()` allocates one
 #' @noRd
 test_grid <- function() {
-  new_environment(list(
-    pane_rows = NULL,
-    n_row = 1L,
-    n_col = 1L,
-    row_pane = NULL,
-    layout = NULL
-  ))
+  calendar_new_grid(list(pane = 0.25, col = 0.1))
 }
 
 test_that("granules resolve against the calendar they are handed", {
@@ -2415,8 +2520,8 @@ test_that("granules resolve against the calendar they are handed", {
   # neither of which is remembered anywhere between the calls.
   specs <- test_granule_specs(panes = quo(month(1L)))
 
-  greg <- calendar_resolve_granules(specs, mixtime::cal_gregorian)
-  sym454 <- calendar_resolve_granules(specs, mixtime::cal_sym454)
+  greg <- flat_granules(calendar_resolve_granules(specs, mixtime::cal_gregorian))
+  sym454 <- flat_granules(calendar_resolve_granules(specs, mixtime::cal_sym454))
 
   # `cal_gregorian` has no `week` of its own, so takes the ISO week;
   # `cal_sym454` defines both `week` and `month` itself.
@@ -2426,24 +2531,29 @@ test_that("granules resolve against the calendar they are handed", {
   expect_s3_class(sym454$panes, "mixtime::tu_sym454_month")
   expect_false(identical(greg$panes, sym454$panes))
   # Resolving again gives the first answer back, unaffected by the second.
-  expect_equal(calendar_resolve_granules(specs, mixtime::cal_gregorian), greg)
+  expect_equal(
+    flat_granules(calendar_resolve_granules(specs, mixtime::cal_gregorian)),
+    greg
+  )
 
   # `panes` is compared to its own default once resolved, and the comparison
   # is made against the same calendar the granule was resolved with.
   expect_true(greg$pane_default)
   expect_true(sym454$pane_default)
   expect_false(
-    calendar_resolve_granules(
+    flat_granules(calendar_resolve_granules(
       test_granule_specs(panes = quo(mixtime::days(7L))),
       mixtime::cal_gregorian
-    )$pane_default
+    ))$pane_default
   )
 
   # A granule that resolves to nothing is recorded as `NULL` rather than
   # dropped from the list, so a reader cannot mistake "no blocks" for "not
   # resolved yet".
-  expect_true("blocks" %in% names(greg))
-  expect_null(greg$blocks)
+  resolved <- calendar_resolve_granules(specs, mixtime::cal_gregorian)
+  expect_true("block" %in% names(resolved))
+  expect_null(resolved$block)
+  expect_length(resolved$layout, 3L)
 })
 
 test_that("the axis is cut into a calendar without building a plot", {
@@ -2462,21 +2572,24 @@ test_that("the axis is cut into a calendar without building a plot", {
   # Monthly columns, cut out past both ends of the range as every granule is
   # (see `loop_cuts_by_duration()`), so January and February each get one and
   # March opens a third.
+  expect_equal(cuts$roles, c("row", "pane", "col"))
   expect_equal(
-    cuts$col_cuts,
+    cuts$top_cuts,
     as.Date(c("2025-01-01", "2025-02-01", "2025-03-01", "2025-04-01"))
   )
+  expect_identical(cuts$level_cuts[[3]], cuts$top_cuts)
   # One row grid across the whole axis, stepping a week at a time, so a
   # weekday is the same position in every column.
   expect_true(all(diff(as.numeric(cuts$row_grid)) == 7))
-  expect_lte(cuts$row_grid[1], cuts$col_cuts[1])
+  expect_lte(cuts$row_grid[1], cuts$top_cuts[1])
+  expect_identical(cuts$level_cuts[[1]], cuts$row_grid)
   # The window the time axis is drawn against is one row long.
   expect_equal(cuts$row_window, cuts$row_grid[1] + c(0, 7))
   # The span reaches everything any granule of the calendar covers.
-  expect_gte(cuts$span[2], cuts$col_cuts[length(cuts$col_cuts)])
+  expect_gte(cuts$span[2], cuts$top_cuts[length(cuts$top_cuts)])
   # `blocks` was `NULL`, `panes` a month.
   expect_null(cuts$block_cuts)
-  expect_equal(cuts$pane_cuts[1], as.Date("2025-01-01"))
+  expect_equal(cuts$level_cuts[[2]][1], as.Date("2025-01-01"))
   # The granules travel with the cuts, which is what keeps them off the coord.
   expect_identical(cuts$granules, granules)
 })
@@ -2514,20 +2627,20 @@ test_that("a panel's cuts are attached without building a plot", {
   )
 
   # The native cuts, reduced to the transformed space cutting happens in.
-  expect_equal(params$col_cuts, as.numeric(trans$transform(cuts$col_cuts)))
+  expect_equal(params$top_cuts, as.numeric(trans$transform(cuts$top_cuts)))
   expect_equal(params$row_cuts, as.numeric(trans$transform(cuts$row_grid)))
   expect_null(params$block_cuts)
-  expect_null(params$pane_cuts)
+  expect_null(params$level_cuts[[2]])
 
   # A piece per row of each column, in column order. A row is cut short
   # wherever a month boundary falls inside it, and every piece runs forwards.
 
-  expect_setequal(unique(params$pieces$col), 1:3)
+  expect_setequal(unique(params$pieces$ord[[3]]), 1:3)
   expect_true(all(diff(params$pieces$cuts) > 0))
 
   # The grid handed in is grown to fit the panel, by reference.
   expect_equal(grid$n_col, 3L)
-  expect_equal(grid$n_row, sum(grid$pane_rows))
+  expect_equal(grid$n_row, max(grid$counts[[1]]))
   expect_identical(params$grid, grid)
 
   # Six cell boundaries within a seven-day row, as the row's own edges belong
@@ -2543,7 +2656,7 @@ test_that("a panel's cuts are attached without building a plot", {
   # calendar are dropped, so it opens at the first column rather than at the
   # row grid the cells were cut from.
   expect_true(all(diff(as.numeric(params$granule_instances$cell$time)) == 1))
-  expect_equal(params$granule_instances$cell$time[1], cuts$col_cuts[1])
+  expect_equal(params$granule_instances$cell$time[1], cuts$top_cuts[1])
 })
 
 test_that("each panel's cyclical scale labels its own granule", {
@@ -2577,12 +2690,12 @@ test_that("each panel's cyclical scale labels its own granule", {
     function(scale) coord$compute_cuts(uncut, trans, scale, NULL)
   )
 
-  expect_equal(cuts[[1]]$granules$rows, mixtime::cal_isoweek$week(1L))
-  expect_equal(cuts[[2]]$granules$rows, mixtime::cal_sym454$week(1L))
+  expect_equal(cuts[[1]]$row_granule, mixtime::cal_isoweek$week(1L))
+  expect_equal(cuts[[2]]$row_granule, mixtime::cal_sym454$week(1L))
 
   # Asked after both panels have been cut, each still answers with its own.
-  expect_equal(coord$loop_granule(cuts[[1]]), cuts[[1]]$granules$rows)
-  expect_equal(coord$loop_granule(cuts[[2]]), cuts[[2]]$granules$rows)
+  expect_equal(coord$loop_granule(cuts[[1]]), cuts[[1]]$row_granule)
+  expect_equal(coord$loop_granule(cuts[[2]]), cuts[[2]]$row_granule)
   expect_false(identical(
     coord$loop_granule(cuts[[1]]),
     coord$loop_granule(cuts[[2]])
@@ -2597,11 +2710,11 @@ test_that("each panel's cyclical scale labels its own granule", {
   )
   expect_equal(
     labels[[1]],
-    time_labels_at(days, cycle = cuts[[1]]$granules$rows)
+    time_labels_at(days, cycle = cuts[[1]]$row_granule)
   )
   expect_equal(
     labels[[2]],
-    time_labels_at(days, cycle = cuts[[2]]$granules$rows)
+    time_labels_at(days, cycle = cuts[[2]]$row_granule)
   )
 })
 
@@ -2696,10 +2809,222 @@ test_that("the calendar's breaks give way to the scale's own", {
     calendar_max_cell_breaks
   )
 
-  # An axis with no cycle to name positions in is linear time, whose labels are
-  # dates rather than positions in a row, so it keeps the scale's breaks too.
+  # Without rows, the finest layout level left (here the monthly columns) is
+  # the cycle the axis is folded by and named within.
   expect_match(
     axis_labels(p + coord_calendar(rows = NULL, cols = mixtime::months(1L))),
+    "^D[0-9]{2}$"
+  )
+  # With no layout at all there is no cycle to name positions in: linear time,
+  # whose labels are dates, keeping the scale's breaks.
+  expect_match(
+    axis_labels(p + coord_calendar(layout = list())),
     "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+  )
+})
+
+# layout and decorative ---------------------------------------------------
+
+test_that("layout and decorative names are checked when written as a list", {
+  expect_error(coord_calendar(layout = list(row = week(1L), block = month(1L))), "block")
+  expect_error(coord_calendar(layout = list(week(1L))), "must be named")
+  expect_error(coord_calendar(decorative = list(cell = day(1L), cell = day(2L))), "more than one")
+  expect_error(coord_calendar(decorative = list(row = day(1L))), "row")
+  # Roles may repeat within a layout.
+  expect_no_error(coord_calendar(layout = list(row = week(1L), row = month(1L))))
+})
+
+test_that("layout and decorative can't be combined with their shorthands", {
+  expect_error(coord_calendar(rows = week(1L), layout = list(row = week(1L))), "layout")
+  expect_error(coord_calendar(cols = NULL, layout = list()), "cols")
+  expect_error(coord_calendar(blocks = NULL, decorative = list()), "decorative")
+})
+
+test_that("NULL layout entries are dropped", {
+  coord <- coord_calendar(layout = list(row = week(1L), pane = NULL, col = month(1L)))
+  expect_equal(
+    vapply(coord$layout_specs, `[[`, character(1), "role"),
+    c("row", "col")
+  )
+})
+
+test_that("a layout held in a variable is resolved as a whole", {
+  df <- data.frame(time = as.Date("2025-01-01") + 0:89, value = 1)
+  p <- ggplot(df, aes(time, value)) + geom_point()
+  wall <- list(row = mixtime::cal_isoweek$week(1L), col = mixtime::months(1L), pane = NULL)
+  built <- ggplot_build(p + coord_calendar(layout = wall))
+  literal <- ggplot_build(
+    p + coord_calendar(layout = list(row = mixtime::cal_isoweek$week(1L), col = mixtime::months(1L)))
+  )
+  expect_equal(built$plot$coordinates$.grid$counts, literal$plot$coordinates$.grid$counts)
+  expect_equal(built$layout$panel_params[[1]]$roles, c("row", "col"))
+
+  # Names are checked once it is evaluated.
+  bad <- list(row = mixtime::weeks(1L), wall = mixtime::months(1L))
+  expect_error(ggplot_build(p + coord_calendar(layout = bad)), "wall")
+  expect_error(ggplot_build(p + coord_calendar(layout = 1:3)), "list")
+})
+
+test_that("the shorthands are the same layout written out", {
+  df <- data.frame(time = as.Date("2025-01-01") + 0:180, value = 1)
+  p <- ggplot(df, aes(time, value)) + geom_point()
+  shorthand <- ggplot_build(p + coord_calendar())
+  written <- ggplot_build(
+    p +
+      coord_calendar(
+        layout = list(row = week(1L), pane = month(1L), col = quarter(1L)),
+        decorative = list(cell = day(1L))
+      )
+  )
+  a <- shorthand$layout$panel_params[[1]]
+  b <- written$layout$panel_params[[1]]
+  expect_equal(a$pieces, b$pieces)
+  expect_equal(a$cell_breaks, b$cell_breaks)
+  expect_equal(
+    shorthand$plot$coordinates$.grid$geometry,
+    written$plot$coordinates$.grid$geometry
+  )
+})
+
+test_that("a wall calendar lays one year out as four quarters of three months", {
+  dates <- seq(as.Date("2015-01-01"), as.Date("2015-12-31"), by = "day")
+  built <- ggplot_build(
+    ggplot(data.frame(time = dates, value = 1), aes(time, value)) +
+      geom_point() +
+      coord_calendar(
+        layout = list(
+          row = mixtime::cal_isoweek$week(1L),
+          col = month(1L),
+          pane = quarter(1L)
+        )
+      )
+  )
+  coord <- built$plot$coordinates
+  params <- built$layout$panel_params[[1]]
+  grid <- coord$.grid
+  # Six week slots for each month of a quarter, three months a quarter, four
+  # quarters.
+  expect_equal(grid$counts[[2]], rep(3L, 4L))
+  expect_equal(grid$counts[[3]], 4L)
+  expect_equal(grid$n_col, 3L)
+  expect_equal(grid$n_row, 4L * max(grid$counts[[1]]))
+  expect_equal(sum(grid$geometry$across$gap > 0), 3L)
+
+  # Every day is in the column of its month within the quarter, and in the
+  # row of its week within the month, counted from the same row in every
+  # column of the quarter.
+  pos <- coord$transform(built$data[[1]][, c("x", "y")], params)
+  layout <- coord$grid_layout(params)
+  col <- findInterval(pos$x, layout$col$x)
+  row <- length(layout$row$y) - findInterval(pos$y, rev(layout$row$y)) + 1L
+  month <- as.integer(format(dates, "%m"))
+  expect_equal(col, (month - 1L) %% 3L + 1L)
+  first <- as.Date(format(dates, "%Y-%m-01"))
+  week_in_month <- as.integer(dates - first + as.integer(format(first, "%u")) - 1L) %/% 7L
+  rows_per_pane <- max(grid$counts[[1]])
+  quarter <- (month - 1L) %/% 3L
+  expect_equal(row, quarter * rows_per_pane + week_in_month + 1L)
+})
+
+test_that("a role may be repeated to rule rows at a coarser boundary", {
+  df <- data.frame(time = as.Date("2025-01-01") + 0:89, value = 1)
+  built <- ggplot_build(
+    ggplot(df, aes(time, value)) +
+      geom_point() +
+      coord_calendar(layout = list(row = mixtime::weeks(1L), row = month(1L)))
+  )
+  coord <- built$plot$coordinates
+  params <- built$layout$panel_params[[1]]
+  geometry <- coord$.grid$geometry
+  # Weeks are cut at each month, with no gap between them, every boundary
+  # ruled as a row.
+  expect_true(all(geometry$across$gap == 0))
+  expect_true(all(geometry$across$owner == "row"))
+  expect_equal(coord$.grid$n_col, 1L)
+  # Fourteen weeks touch the quarter, and two month boundaries split one each.
+  expect_equal(coord$.grid$n_row, length(params$pieces$cuts) - 1L)
+  expect_gt(coord$.grid$n_row, 14L)
+})
+
+test_that("a layout level that does not fit the hierarchy is reported by name", {
+  df <- calendar_data()
+  p <- ggplot(df, aes(time, value)) + geom_line()
+  expect_error(
+    ggplot_build(p + coord_calendar(layout = list(row = month(1L), col = mixtime::weeks(1L)))),
+    "layout\\$row.*must not be coarser"
+  )
+  expect_error(
+    ggplot_build(p + coord_calendar(layout = list(row = month(1L), row = month(1L)))),
+    "layout\\[\\[2\\]\\].*coarser than"
+  )
+  # A level that coincides with the next coarser one may group one each, but
+  # not the finest level.
+  expect_no_error(ggplot_build(
+    p + coord_calendar(layout = list(row = mixtime::weeks(1L), pane = month(1L), col = month(1L)))
+  ))
+})
+
+test_that("an empty layout draws the whole range in one tile", {
+  built <- ggplot_build(
+    ggplot(calendar_data(), aes(time, value)) +
+      geom_line() +
+      coord_calendar(layout = list())
+  )
+  grid <- built$plot$coordinates$.grid
+  expect_equal(c(grid$n_row, grid$n_col), c(1L, 1L))
+})
+
+test_that("facets share one generalised grid", {
+  df <- rbind(
+    data.frame(time = as.Date("2015-01-01") + 0:89, value = 1, g = "a"),
+    data.frame(time = as.Date("2015-04-01") + 0:180, value = 1, g = "b")
+  )
+  built <- ggplot_build(
+    ggplot(df, aes(time, value)) +
+      geom_point() +
+      facet_wrap(~g, scales = "free_x") +
+      coord_calendar(
+        layout = list(row = mixtime::cal_isoweek$week(1L), col = month(1L), pane = quarter(1L))
+      )
+  )
+  p1 <- built$layout$panel_params[[1]]
+  p2 <- built$layout$panel_params[[2]]
+  expect_identical(p1$grid, p2$grid)
+  # One quarter in the first panel, two in the second: both get two.
+  expect_equal(p1$grid$counts[[3]], 2L)
+  expect_equal(max(built$plot$coordinates$piece_tracks(p1)$row),
+               max(p1$grid$counts[[1]]))
+})
+
+test_that("a wall calendar and stepped blocks are drawn", {
+  skip_if_no_r42_graphics()
+  x <- 0:364
+  df <- data.frame(time = as.Date("2025-01-01") + x, value = sin(x / 7 * 2 * pi))
+  p <- ggplot(df, aes(x = time, y = value)) + geom_line()
+  vdiffr::expect_doppelganger(
+    "wall calendar",
+    p +
+      coord_calendar(
+        layout = list(row = mixtime::cal_isoweek$week(1L), col = month(1L), pane = quarter(1L)),
+        label_cells = NULL,
+        label_panes = NULL,
+        label_cols = "{cyc(month, year, label = TRUE, abbreviate = TRUE)}"
+      ),
+    writer = write_svg_r42
+  )
+  vdiffr::expect_doppelganger(
+    "stepped blocks",
+    ggplot(df[1:120, ], aes(x = time, y = value)) +
+      geom_line() +
+      coord_calendar(
+        rows = mixtime::weeks(1L),
+        blocks = mixtime::months(1L),
+        panes = NULL,
+        cols = NULL,
+        label_cells = NULL,
+        label_blocks = "{cyc(month, year, label = TRUE, abbreviate = TRUE)}"
+      ) +
+      theme(ggtime.calendar.block.line = element_line(colour = "black")),
+    writer = write_svg_r42
   )
 })

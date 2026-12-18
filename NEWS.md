@@ -7,12 +7,27 @@ Using graphics functions from {feasts} or {fabletools} without `library(ggtime)`
 * Added `vignette("time-arrangements")`, showing how scales and coordinates are
   combined to arrange time as ragged, justified, offset, and aligned plots (#42).
 
+* `coord_calendar()` gains `layout` and `decorative` arguments, the general
+  forms of its granule arguments. `layout` is an ordered list of granules,
+  finest to coarsest, each playing the role of a `row`, `pane` or `col`
+  (roles may repeat), so arrangements beyond weeks within months within
+  quarters are possible, such as a 3 x 4 wall calendar with
+  `layout = list(row = cal_isoweek$week(1L), col = month(1L), pane = quarter(1L))`.
+  `decorative` holds the `cell` and `block` granules. `rows`/`panes`/`cols` and
+  `cells`/`blocks` remain as shorthands for them.
+
 ## Improvements
 
 * `coord_calendar()`'s rows of Gregorian and civil time are now ISO weeks,
   starting on Monday, instead of blocks of seven days starting on Thursday.
   `week` can also be typed (e.g. `rows = week(1L)`). Other calendars without a
   `week` have no rows by default.
+
+* `coord_calendar()`'s `blocks` no longer cut rows. A block boundary is now
+  outlined by a rule stepping between rows (as months are on a contribution
+  graph), and a block's fill covers only the part of each row it holds. Use a
+  repeated `row` in `layout` (e.g. `layout = list(row = week(1L), row =
+  month(1L), col = quarter(1L))`) to cut rows at a coarser boundary as before.
 
 * `autoplot.tbl_cf()` now draws intervals at `level` when the correlations are
   distributions (e.g. from the `uncertainty` argument of `feasts::ACF()`),

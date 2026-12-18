@@ -15,7 +15,7 @@ utils::globalVariables(c("day", "week", "month", "quarter"))
 #'   * `NULL`: no cells, no gridlines, no cell labels
 #'   * a granule or duration, e.g. `mixtime::days(1L)`
 #'
-#'   Defaults to `day(1L)`.
+#'   Defaults to `day(1L)`. Shorthand for `decorative$cell`.
 #' @param rows Size of a calendar row: `coord_loop()`'s `time_loops` under a
 #'   calendar-specific name.
 #'   * `NULL`: a single row spanning the whole column
@@ -24,25 +24,51 @@ utils::globalVariables(c("day", "week", "month", "quarter"))
 #'   Defaults to `week(1L)`: the calendar's own `week` if it has one, and the
 #'   ISO week (Monday to Sunday) for Gregorian and civil time, typed or
 #'   defaulted. Other calendars without a `week` have no rows by default, so
-#'   each pane is a single row.
-#' @param blocks Size of a calendar block: rows are grouped and marked with a
-#'   thicker gridline where each block starts.
+#'   each pane is a single row. Shorthand for `layout$row`.
+#' @param blocks Size of a calendar block: each block is outlined by a heavier
+#'   rule stepping through the rows where one block ends and the next begins,
+#'   as months are outlined on a contribution graph. Blocks are decoration
+#'   only, and never cut a row.
 #'   * `NULL` (default): no blocks
 #'   * a granule or duration, e.g. `mixtime::months(1L)`
+#'
+#'   Shorthand for `decorative$block`.
 #' @param panes Size of a calendar pane: rows are grouped and set apart by a
 #'   gap rather than a rule. Must be coarser than `rows`, no coarser than
 #'   `cols`.
 #'   * `NULL`: no panes
 #'   * a granule or duration, e.g. `mixtime::months(1L)`
 #'
-#'   Defaults to `month(1L)`, silently dropped if it doesn't fit.
+#'   Defaults to `month(1L)`, silently dropped if it doesn't fit. Shorthand
+#'   for `layout$pane`.
 #' @param cols Size of a calendar column, arranged left to right with no
 #'   wrapping.
 #'   * `NULL`: a single column spanning the whole time range
 #'   * a granule or duration, e.g. `mixtime::quarters(1L)`
 #'
 #'   Defaults to `quarter(1L)`, or `month(3L)` if the calendar has no
-#'   `quarter`.
+#'   `quarter`. Shorthand for `layout$col`.
+#' @param decorative A named list of the granules that mark out the calendar
+#'   without changing its layout (see the Granule hierarchy section):
+#'   * `cell`: as `cells`
+#'   * `block`: as `blocks`
+#'
+#'   Each name may be given at most once, and a `NULL` entry is dropped.
+#'   Built from `cells` and `blocks` by default; supplying both
+#'   `decorative` and either of those is an error.
+#' @param layout A named list of the granules that build the calendar's grid,
+#'   ordered from finest to coarsest (see the Granule hierarchy section). Each
+#'   entry is named by the role it plays, and a role may be used more than
+#'   once:
+#'   * `row`: stacked across time (down the panel when `time = "x"`), ruled
+#'     apart by `ggtime.calendar.row.line`
+#'   * `pane`: stacked across time, set apart by a `pane_spacing` gap
+#'   * `col`: stacked along time (left to right when `time = "x"`), set apart
+#'     by a `col_spacing` gap
+#'
+#'   A `NULL` entry is dropped, and an empty list draws the whole time range
+#'   in a single tile. Built from `rows`, `panes` and `cols` by default;
+#'   supplying both `layout` and any of those is an error.
 #' @param pane_spacing,col_spacing Gap between panes of rows / between
 #'   columns, as a fraction of one row's height / one column's width.
 #' @param cell_ratio Aspect ratio of a calendar cell, as its height divided
@@ -62,8 +88,10 @@ utils::globalVariables(c("day", "week", "month", "quarter"))
 #'   * a function of the granule's times, returning a character vector
 #'   * `NULL` (default except for `label_cells`/`label_panes`): no labels
 #'
-#'   Named by the time each instance starts, except a block or pane (which
-#'   spans several rows), named by the time in the middle of the group.
+#'   `label_rows`, `label_panes` and `label_cols` label every level of
+#'   `layout` in that role. The finest level of the layout (and each cell) is
+#'   named by the time each instance starts; a coarser level or a block,
+#'   which spans several rows, is named by the time in the middle of it.
 #'
 #' @details
 #' Useful for visualizing long time spans with events over short intervals,
@@ -74,7 +102,8 @@ utils::globalVariables(c("day", "week", "month", "quarter"))
 #'
 #' @section Granule arguments:
 #'
-#' `cells`/`rows`/`blocks`/`panes`/`cols` each accept:
+#' Every granule, whether given to `cells`/`rows`/`blocks`/`panes`/`cols` or
+#' as an entry of `decorative`/`layout`, accepts:
 #' * `NULL`
 #' * a duration, e.g. `mixtime::days(1L)`
 #' * a time granule, e.g. `mixtime::cal_gregorian$month(1L)`
@@ -82,29 +111,56 @@ utils::globalVariables(c("day", "week", "month", "quarter"))
 #'   whichever calendar the time axis resolves to (from the scale's common
 #'   chronon, or the Gregorian calendar for a plain `Date`/`POSIXct` axis)
 #'
+#' `decorative`/`layout` are usually written as a `list()`, each entry
+#' resolved as above. A list held in a variable is resolved as a whole
+#' instead, so bare granule names may be used inside it too.
+#'
 #' @section Granule hierarchy:
 #'
-#' Granules sit in a strict hierarchy: `col`, `pane`, `block`, `row`, `cell`.
-#' A granule never straddles a boundary of anything above it; a row cut
-#' short by a coarser boundary is left blank for the rest of its width, as
-#' on a printed calendar.
+#' A calendar's granules come in two kinds.
+#'
+#' The `layout` granules build the grid. Each level must be strictly coarser
+#' than the one before it, and its instances are cut wherever the boundary of
+#' a coarser level falls, so a granule never straddles a boundary of anything
+#' coarser: a row cut short by a coarser boundary is left blank for the rest
+#' of its width, as on a printed calendar. The finest level sets the window
+#' each tile spans along the time axis; the coarsest sets how far the
+#' calendar extends. Levels line up across the whole grid (and across facets):
+#' every second pane starts at the same row, however many rows the first pane
+#' of each column needed. A level given to `layout` that does not fit
+#' this hierarchy is an error, while one left at a default of `rows`, `panes`
+#' or `cols` is dropped instead.
+#'
+#' The defaults give the layout `list(row = week(1L), pane = month(1L), col =
+#' quarter(1L))`: weeks stacked into a month, months into a quarter, and
+#' quarters side by side. Some other arrangements:
+#' * a 3 x 4 wall calendar, months running left to right and wrapping every
+#'   quarter: `list(row = cal_isoweek$week(1L), col = month(1L), pane =
+#'   quarter(1L))`
+#' * weeks ruled into months with no gap between them: `list(row = week(1L),
+#'   row = month(1L), col = quarter(1L))`
+#' * a year planner, one row per month: `list(row = month(1L))`
+#'
+#' The `decorative` granules mark the calendar out without changing its
+#' layout: `cell` divides each row, and `block` outlines groups of cells with
+#' a rule stepping between rows.
 #'
 #' @section Breaks and labels:
 #'
 #' The time axis is broken at every `cells` boundary and labelled as a
-#' position within the `rows` cycle (e.g. "Mon", "Tue", ...), unless
-#' `breaks`/`labels`/`time_breaks`/`time_labels` are set explicitly (see
-#' [scale_x_mixtime()]). Falls back to the scale's own breaks when `cells`
-#' or `rows` is `NULL`, `cells` can't cut the axis, or a row holds too many
-#' cells to name individually.
+#' position within the cycle of the finest `layout` level (e.g. "Mon", "Tue",
+#' ...), unless `breaks`/`labels`/`time_breaks`/`time_labels` are set
+#' explicitly (see [scale_x_mixtime()]). Falls back to the scale's own breaks
+#' when there are no cells or no layout, `cells` can't cut the axis, or a row
+#' holds too many cells to name individually.
 #'
 #' @section Theming:
 #'
 #' Each granule has its own theme elements, `ggtime.calendar.<granule>.line`,
 #' `.background` and `.text` (`<granule>` = `cell`, `row`, `block`, `pane` or
-#' `col`), inheriting from `panel.grid`, `panel.background` and `text`. The
-#' panel's own grid is not drawn; the `cell` granule rules the time axis
-#' instead.
+#' `col`), inheriting from `panel.grid`, `panel.background` and `text`. Every
+#' `layout` level is styled by the elements of its role. The panel's own grid
+#' is not drawn; the `cell` granule rules the time axis instead.
 #'
 #' ```r
 #' + theme(
@@ -143,6 +199,21 @@ utils::globalVariables(c("day", "week", "month", "quarter"))
 #'     legend.position = "bottom",
 #'     axis.text.y = element_blank(), axis.ticks.y = element_blank()
 #'   )
+#'
+#' # A wall calendar: ISO weeks within months, three months to a row of the
+#' # page and a quarter per row.
+#' ggplot(pedestrian_2015, aes(x = Time, y = Count)) +
+#'   geom_line() +
+#'   coord_calendar(
+#'     layout = list(
+#'       row = cal_isoweek$week(1L),
+#'       col = month(1L),
+#'       pane = quarter(1L)
+#'     ),
+#'     label_panes = NULL,
+#'     label_cols = "{cyc(month, year, label = TRUE)}"
+#'   ) +
+#'   theme(axis.text = element_blank(), axis.ticks = element_blank())
 #' }
 #'
 #' @importFrom gtable gtable_col gtable_row
@@ -153,6 +224,8 @@ coord_calendar <- function(
   blocks = NULL,
   panes = month(1L),
   cols = quarter(1L),
+  decorative = list(cell = cells, block = blocks),
+  layout = list(row = rows, pane = panes, col = cols),
   pane_spacing = 0.25,
   col_spacing = 0.1,
   cell_ratio = NULL,
@@ -170,20 +243,44 @@ coord_calendar <- function(
   coord = coord_cartesian()
 ) {
   # Granule args may be bare expressions (like the defaults above), resolved
-  # once per panel against the axis's calendar (see `eval_granule()`).
-  #
-  # `rows`/`cols` need a `missing()` sentinel captured before evaluation: a
-  # defaulted value falls back to a duration if unresolvable, but an
-  # explicit one errors instead (see `eval_granule_default()` and
-  # `CoordCalendar$granule_specs()`).
-  rows_missing <- missing(rows)
-  cols_missing <- missing(cols)
-
-  cells_quo <- enquo(cells)
-  rows_quo <- enquo(rows)
-  blocks_quo <- enquo(blocks)
-  panes_quo <- enquo(panes)
-  cols_quo <- enquo(cols)
+  # once per panel against the axis's calendar (see `eval_granule()`). None is
+  # evaluated here: `decorative`/`layout` are the one pathway, and when left
+  # missing they are built from the simple arguments' own quosures, carrying
+  # the `missing()` sentinels that decide how a default is treated (see
+  # `calendar_layout_specs()`).
+  if (!missing(layout)) {
+    simple <- c(rows = !missing(rows), panes = !missing(panes), cols = !missing(cols))
+    check_exclusive_granules("layout", names(simple)[simple])
+    layout_specs <- calendar_list_specs(
+      enquo(layout),
+      arg = "layout",
+      allowed = calendar_layout_roles,
+      repeats = TRUE
+    )
+  } else {
+    layout_specs <- calendar_layout_specs(
+      rows = enquo(rows),
+      rows_missing = missing(rows),
+      panes = enquo(panes),
+      cols = enquo(cols),
+      cols_missing = missing(cols)
+    )
+  }
+  if (!missing(decorative)) {
+    simple <- c(cells = !missing(cells), blocks = !missing(blocks))
+    check_exclusive_granules("decorative", names(simple)[simple])
+    decorative_specs <- calendar_list_specs(
+      enquo(decorative),
+      arg = "decorative",
+      allowed = c("cell", "block"),
+      repeats = FALSE
+    )
+  } else {
+    decorative_specs <- list(
+      cell = list(quo = enquo(cells), name = "cells"),
+      block = list(quo = enquo(blocks), name = "blocks")
+    )
+  }
 
   pane_spacing <- check_spacing(pane_spacing)
   col_spacing <- check_spacing(col_spacing)
@@ -229,22 +326,223 @@ coord_calendar <- function(
   ggplot2::ggproto(
     NULL,
     CoordCalendar(loop_coord),
-    cells_quo = cells_quo,
-    rows_quo = rows_quo,
-    rows_missing = rows_missing,
-    blocks_quo = blocks_quo,
-    panes_quo = panes_quo,
-    cols_quo = cols_quo,
-    cols_missing = cols_missing,
+    layout_specs = layout_specs,
+    decorative_specs = decorative_specs,
     pane_spacing = pane_spacing,
     col_spacing = col_spacing,
     cell_ratio = cell_ratio,
     label_formats = label_formats,
-    # Captured now: needed by `check_pane_granule()` deep inside
+    # Captured now: needed by `calendar_fit_levels()` deep inside
     # `ggplot_build()`, once this call's own frame is gone.
     call = current_call()
   )
 }
+
+#' The roles a `layout` level can play, and how each is laid out
+#'
+#' `dir` is the direction a level's instances stack in: `"across"` the time
+#' axis (as rows do) or `"along"` it (as columns do). `spacing` names the
+#' coord field holding the gap between them, or `NULL` for none.
+#' @noRd
+calendar_layout_roles <- c("row", "pane", "col")
+
+#' How each layout role stacks its instances
+#' @param role One of `calendar_layout_roles`.
+#' @noRd
+calendar_role_dir <- function(role) {
+  ifelse(role == "col", "along", "across")
+}
+
+#' Error if a list granule argument is given with its shorthands
+#' @param arg `"layout"` or `"decorative"`.
+#' @param given The shorthand arguments supplied alongside it.
+#' @noRd
+check_exclusive_granules <- function(arg, given, call = caller_env()) {
+  if (length(given) == 0L) {
+    return(invisible())
+  }
+  cli::cli_abort(
+    c(
+      "{.arg {arg}} can't be supplied together with {.arg {given}}.",
+      i = "{.arg {given}} {?is a shorthand/are shorthands} for an entry of
+           {.arg {arg}}; use one form or the other."
+    ),
+    call = call
+  )
+}
+
+#' The layout specs the shorthand arguments stand for
+#'
+#' `layout = list(row = rows, pane = panes, col = cols)`, carrying each
+#' argument's defaulting policy (see `calendar_resolve_level()`):
+#' * `rows`/`cols`: a defaulted value falls back (to no rows, or a duration)
+#'   rather than erroring when the calendar lacks the granule it names, and is
+#'   dropped rather than erroring when it does not fit the hierarchy.
+#' * `panes`: is "the default" when it resolves to the same granule as its
+#'   default does (so a wrapper forwarding the default value behaves the
+#'   same), and is then dropped rather than erroring when it does not fit,
+#'   including when there is no finer level for it to group.
+#' @param rows,panes,cols Quosures of the shorthand arguments.
+#' @param rows_missing,cols_missing Were `rows`/`cols` left at their default?
+#' @noRd
+calendar_layout_specs <- function(
+  rows,
+  rows_missing,
+  panes,
+  cols,
+  cols_missing
+) {
+  list(
+    list(
+      role = "row",
+      quo = rows,
+      name = "rows",
+      is_default = rows_missing,
+      unit = "week",
+      fallback = quo(NULL),
+      extent = FALSE
+    ),
+    list(
+      role = "pane",
+      quo = panes,
+      name = "panes",
+      default = quo(month(1L)),
+      needs_finer = TRUE,
+      extent = FALSE
+    ),
+    list(
+      role = "col",
+      quo = cols,
+      name = "cols",
+      is_default = cols_missing,
+      unit = "quarter",
+      fallback = quo(month(3L))
+    )
+  )
+}
+
+#' Split a list granule argument into one spec per entry
+#'
+#' A literal `list(...)`/`c(...)` call is split into one quosure per entry
+#' (each keeping the caller's environment), so a bare granule name in an entry
+#' resolves against the axis's calendar like any other granule argument, and
+#' the names can be checked now. Anything else (say, a variable holding a
+#' list) can only be read once evaluated, so it is kept whole and resolved
+#' per panel (see `calendar_resolve_list()`).
+#' @param quo A quosure of the argument.
+#' @param arg `"layout"` or `"decorative"`.
+#' @param allowed The names an entry may have.
+#' @param repeats May a name be used more than once?
+#' @returns For a literal list, a list of specs (for `layout`, an unnamed list
+#'   of `role`/`quo`/`name`; for `decorative`, a list named by entry). For
+#'   anything else, a single spec with `quo`, `arg`, `allowed` and `repeats`
+#'   and class `calendar_dynamic_specs`.
+#' @noRd
+calendar_list_specs <- function(
+  quo,
+  arg,
+  allowed,
+  repeats,
+  call = caller_env()
+) {
+  expr <- quo_get_expr(quo)
+  env <- quo_get_env(quo)
+  if (is.null(expr)) {
+    return(if (arg == "layout") list() else list())
+  }
+  is_list_call <- is_call(expr, c("list", "c")) ||
+    is_call(expr, "list", ns = "base") ||
+    is_call(expr, "c", ns = "base")
+  if (!is_list_call) {
+    return(structure(
+      list(quo = quo, arg = arg, allowed = allowed, repeats = repeats),
+      class = "calendar_dynamic_specs"
+    ))
+  }
+
+  entries <- as.list(expr)[-1L]
+  entry_names <- names(entries) %||% rep("", length(entries))
+  check_granule_names(entry_names, arg, allowed, repeats, call = call)
+  # A literal `NULL` entry is no level at all.
+  keep <- !vapply(entries, is.null, logical(1))
+  entries <- entries[keep]
+  entry_names <- entry_names[keep]
+
+  specs <- Map(
+    function(entry, name, i) {
+      list(
+        role = name,
+        quo = new_quosure(entry, env),
+        name = calendar_entry_name(arg, name, i, entry_names)
+      )
+    },
+    entries,
+    entry_names,
+    seq_along(entries)
+  )
+  names(specs) <- NULL
+  if (arg == "decorative") {
+    names(specs) <- entry_names
+  }
+  specs
+}
+
+#' Name one entry of a list granule argument, for an error message
+#'
+#' `layout$pane` where the name is unique, and by position otherwise.
+#' @noRd
+calendar_entry_name <- function(arg, name, i, names) {
+  if (sum(names == name) == 1L) {
+    paste0(arg, "$", name)
+  } else {
+    paste0(arg, "[[", i, "]]")
+  }
+}
+
+#' Check the names of a list granule argument
+#' @param names The entries' names, `""` where unnamed.
+#' @inheritParams calendar_list_specs
+#' @noRd
+check_granule_names <- function(
+  names,
+  arg,
+  allowed,
+  repeats,
+  call = caller_env()
+) {
+  if (length(names) == 0L) {
+    return(invisible())
+  }
+  if (any(is.na(names) | names == "")) {
+    cli::cli_abort(
+      c(
+        "Every entry of {.arg {arg}} must be named.",
+        i = "Name each entry by its role: {.or {.val {allowed}}}."
+      ),
+      call = call
+    )
+  }
+  unknown <- setdiff(names, allowed)
+  if (length(unknown) > 0L) {
+    cli::cli_abort(
+      c(
+        "{.arg {arg}} can't have {cli::qty(length(unknown))} entr{?y/ies}
+         named {.val {unknown}}.",
+        i = "Entries must be named {.or {.val {allowed}}}."
+      ),
+      call = call
+    )
+  }
+  if (!repeats && anyDuplicated(names)) {
+    dup <- unique(names[duplicated(names)])
+    cli::cli_abort(
+      "{.arg {arg}} can't have more than one {.val {dup}} entry.",
+      call = call
+    )
+  }
+  invisible()
+}
+
 
 #' Check a granule's label format
 #' @param x The user's label argument.
@@ -327,18 +625,13 @@ CoordCalendar <- function(coord) {
     "CoordCalendar",
     coord,
 
-    # Granule args from `coord_calendar()`, as unresolved quosures (see
-    # `eval_granule()`).
-    cells_quo = NULL,
-    rows_quo = NULL,
-    blocks_quo = NULL,
-    panes_quo = NULL,
-    cols_quo = NULL,
-
-    # Were `rows`/`cols` left at their default? Read by `granule_specs()` to
-    # fall back to a duration instead of erroring when unresolvable.
-    rows_missing = FALSE,
-    cols_missing = FALSE,
+    # Granule specs from `coord_calendar()`, holding unresolved quosures (see
+    # `eval_granule()`): `layout_specs` one per level, finest first;
+    # `decorative_specs` named `cell`/`block`. Either may instead be a single
+    # `calendar_dynamic_specs`, resolved as a whole (see
+    # `calendar_list_specs()`).
+    layout_specs = list(),
+    decorative_specs = list(),
 
     # Gaps set by `coord_calendar()`.
     pane_spacing = 0,
@@ -351,30 +644,27 @@ CoordCalendar <- function(coord) {
     label_formats = list(),
 
     # Grid shape, derived across panels. Storage is a fresh environment made
-    # by `setup_params()` per build; `.grid` is the transient handle
-    # `setup_panel_params()` writes through.
+    # by `setup_params()` per build; panel params keep a reference to it.
     #
-    # `pane_rows`: rows given to each pane, the tallest instance across
-    # columns/panels. `n_row`/`row_pane` derive from it.
+    # `counts`: the slot sizes of the layout, the most children any item of
+    # a level holds in each ordinal position, across every panel (see
+    # `calendar_piece_counts()`). `geometry` (with `n_row`/`n_col`) is
+    # derived from it by `calendar_grid_geometry()`, and `version` changes
+    # whenever it is, invalidating anything cached from it.
     .grid = NULL,
 
     # Fresh `.grid` per build, since a coord can be reused across builds.
     # Panel params keep a reference to it, so draw-time code always reads
     # this build's own grid.
     setup_params = function(self, data) {
-      self$.grid <- new_environment(list(
-        pane_rows = NULL,
-        n_row = 1L,
-        n_col = 1L,
-        row_pane = NULL,
-        # Cached by `grid_layout()`; fixed once every panel has been
-        # through `panel_cuts()`.
-        layout = NULL
+      self$.grid <- calendar_new_grid(list(
+        pane = self$pane_spacing,
+        col = self$col_spacing
       ))
       ggproto_parent(coord, self)$setup_params(data)
     },
 
-    # Hook: cuts `col`/`row`/`pane`/`block` at once instead of one
+    # Hook: cuts every layout level and block at once instead of one
     # dimension. Returns a list of cuts (see `calendar_compute_cuts()`),
     # carrying the resolved granules for `loop_granule()`, `window()` and
     # `panel_cuts()` below.
@@ -388,48 +678,26 @@ CoordCalendar <- function(coord) {
           self$granule_specs(),
           time_scale_calendar(scale),
           call = self$call
-        )
-      )
-    },
-
-    # Granule specs for `calendar_resolve_granules()`: quosure plus
-    # defaulting policy.
-    #
-    # * `cells`/`blocks`: resolved as written, no fallback.
-    # * `rows`/`cols`: a defaulted value falls back to a duration instead of
-    #   erroring when unresolvable (see `eval_granule_default()`).
-    # * `panes`: "is this the default?" is decided after resolving, by
-    #   comparing it to the default resolved against the same calendar.
-    granule_specs = function(self) {
-      list(
-        cells = list(quo = self$cells_quo),
-        rows = list(
-          quo = self$rows_quo,
-          is_default = self$rows_missing,
-          unit = "week",
-          fallback = quo(NULL)
         ),
-        blocks = list(quo = self$blocks_quo),
-        panes = list(quo = self$panes_quo, default = quo(month(1L))),
-        cols = list(
-          quo = self$cols_quo,
-          is_default = self$cols_missing,
-          unit = "quarter",
-          fallback = quo(month(3L))
-        )
+        call = self$call
       )
     },
 
-    # Hook: labels the time axis as a position within the `rows` cycle
-    # (e.g. a weekday), read from `cuts` for this panel's own row granule.
-    loop_granule = function(self, cuts) cuts$granules$rows,
+    # Granule specs for `calendar_resolve_granules()`.
+    granule_specs = function(self) {
+      list(layout = self$layout_specs, decorative = self$decorative_specs)
+    },
+
+    # Hook: labels the time axis as a position within the cycle of the
+    # finest layout level, read from `cuts` for this panel's own granules.
+    loop_granule = function(self, cuts) cuts$row_granule,
 
     # Hook: breaks the axis at every `cell` boundary, matching the `cell`
     # gridlines (`calendar_cell_grid()`). Returns `NULL` (scale's own
     # breaks) when `cells` can't cut the axis or a row holds more cells
     # than `calendar_max_cell_breaks`.
     break_granule = function(self, cuts, scale) {
-      cell <- cuts$granules$cells
+      cell <- cuts$granules$cell
       if (is.null(cell)) {
         return(NULL)
       }
@@ -470,30 +738,29 @@ CoordCalendar <- function(coord) {
         trans,
         time_scale = self$time_scale,
         label_formats = self$label_formats,
-        grid = self$.grid,
-        call = self$call
+        grid = self$.grid
       )
     },
 
-    # The calendar row each of a panel's pieces is drawn in. Resolved here
-    # rather than at setup, since a piece's row depends on how tall the
-    # panes ahead of it ended up, known only once every panel is set up.
-    # Cached on `panel_params$piece_row_cache`, stamped with the shape of
-    # `pane_rows` (`pane_rows_stamp()`).
-    piece_rows = function(self, panel_params) {
-      cache <- panel_params$piece_row_cache
-      stamp <- pane_rows_stamp(panel_params$grid)
-      if (is.null(cache$rows) || !identical(cache$stamp, stamp)) {
-        cache$rows <- calendar_piece_rows(
+    # The row and column track each of a panel's pieces is drawn in.
+    # Resolved here rather than at setup, since a piece's place depends on
+    # how large the slots ahead of it ended up, known only once every panel
+    # is set up. Cached on `panel_params$piece_track_cache`, stamped with
+    # the grid's `version`.
+    piece_tracks = function(self, panel_params) {
+      cache <- panel_params$piece_track_cache
+      grid <- panel_params$grid
+      if (is.null(cache$tracks) || !identical(cache$version, grid$version)) {
+        cache$tracks <- calendar_piece_tracks(
           panel_params$pieces,
-          panel_params$grid$pane_rows
+          grid$geometry
         )
-        cache$stamp <- stamp
+        cache$version <- grid$version
       }
-      cache$rows
+      cache$tracks
     },
 
-    # Hook: cuts and folds the time axis at every calendar boundary at once
+    # Hook: cuts and folds the time axis at every layout boundary at once
     # (see `calendar_pieces()`). The piece a value lands in gives its column
     # and row of the grid; `CoordLoop$transform()` then rescales it into
     # `[0, 1]`, and `arrange_loops()` places it into its tile.
@@ -502,28 +769,16 @@ CoordCalendar <- function(coord) {
       pieces <- panel_params$pieces
       data <- cut(data, self$time, pieces$cuts, pieces$origins)
       piece <- data$.loop
-      data$.col <- pieces$col[piece]
-      data$.loop <- self$piece_rows(panel_params)[piece]
+      tracks <- self$piece_tracks(panel_params)
+      data$.col <- tracks$col[piece]
+      data$.loop <- tracks$row[piece]
       data
     },
 
-    # The tile geometry of the calendar grid; see `calendar_layout()`. Data
-    # placement, decoration and the repeated axes all read it. Cached on
-    # `grid$layout`, stamped with the shape of `pane_rows`
-    # (`pane_rows_stamp()`).
+    # The tile geometry of the calendar grid; see `calendar_grid_geometry()`.
+    # Data placement, decoration and the repeated axes all read it.
     grid_layout = function(self, panel_params) {
-      grid <- panel_params$grid
-      stamp <- pane_rows_stamp(grid)
-      if (is.null(grid$layout) || !identical(grid$layout_stamp, stamp)) {
-        grid$layout <- calendar_layout(
-          grid$n_row,
-          grid$n_col,
-          grid$row_pane,
-          list(pane = self$pane_spacing, col = self$col_spacing)
-        )
-        grid$layout_stamp <- stamp
-      }
-      grid$layout
+      panel_params$grid$geometry$layout
     },
 
     # A cell is a fraction of the panel in each direction, so the ratio
@@ -612,8 +867,8 @@ CoordCalendar <- function(coord) {
     },
 
     # Layered outwards: panel background, granule fills, `cell` rules,
-    # row/column rules. Puts a granule fill over the background but under
-    # the cell rules it divides.
+    # row/column rules, block outlines. Puts a granule fill over the
+    # background but under the cell rules it divides.
     render_bg = function(self, panel_params, theme) {
       bg <- ggproto_parent(coord, self)$render_bg(
         panel_params,
@@ -700,99 +955,345 @@ calendar_add_week <- function(calendar) {
 }
 
 #' Resolve a calendar's granule arguments against one calendar
-#' @param specs One entry per granule argument, from
-#'   `CoordCalendar$granule_specs()`: `quo` plus a defaulting policy.
+#' @param specs From `CoordCalendar$granule_specs()`: `layout`, one spec per
+#'   level (see `calendar_layout_specs()`/`calendar_list_specs()`), and
+#'   `decorative`, named specs for `cell`/`block`.
 #' @param calendar The `mt_calendar` to resolve against, from
 #'   `time_scale_calendar()`.
 #' @param call The call to report an unresolvable granule against.
-#' @returns A list with one resolved granule per entry of `specs` (`NULL` if
-#'   dropped), plus `pane_default`: was `panes` left at its default, or set
-#'   explicitly to a granule resolving the same as it?
+#' @returns A list of:
+#'   * `cell`, `block`: the resolved decorative granules, `NULL` for none.
+#'   * `layout`: one entry per level, finest first, each a list of `role`,
+#'     `granule` (`NULL` if it resolved to nothing), `name` (to report it by),
+#'     `is_default` (may it be dropped rather than error when it does not
+#'     fit?) and `needs_finer` (is it dropped, when defaulted, if no finer
+#'     level is left for it to group?).
 #' @noRd
 calendar_resolve_granules <- function(specs, calendar, call = caller_env()) {
   calendar <- calendar_add_week(calendar)
-  granules <- list(pane_default = FALSE, panes_are_rows = FALSE)
-  for (arg in names(specs)) {
-    spec <- specs[[arg]]
-    resolved <- if (is.null(spec$unit)) {
-      eval_granule(spec$quo, calendar, arg = arg, call = call)
-    } else {
-      eval_granule_default(
-        spec$quo,
-        spec$is_default,
-        spec$unit,
-        spec$fallback,
-        calendar,
-        arg = arg,
-        call = call
+  decorative <- calendar_resolve_list(specs$decorative, calendar, call = call)
+  layout <- calendar_resolve_list(specs$layout, calendar, call = call)
+  # A calendar without weeks has no default rows, so its panes form them: they
+  # are no longer dropped for want of a finer level to group.
+  no_week_rows <- any(vapply(
+    specs$layout,
+    function(spec) {
+      is.list(spec) && identical(spec$unit, "week") && isTRUE(spec$is_default)
+    },
+    logical(1)
+  )) && !("week" %in% names(calendar))
+  if (no_week_rows) {
+    layout <- lapply(layout, function(level) {
+      level$needs_finer <- FALSE
+      level
+    })
+  }
+  list(
+    cell = decorative$cell$granule,
+    block = decorative$block$granule,
+    layout = unname(layout)
+  )
+}
+
+#' Resolve every spec of one list granule argument
+#' @param specs A list of specs, or a `calendar_dynamic_specs` to evaluate
+#'   whole.
+#' @inheritParams calendar_resolve_granules
+#' @returns A list of resolved levels (see `calendar_resolve_level()`), named
+#'   as `specs` is.
+#' @noRd
+calendar_resolve_list <- function(specs, calendar, call = caller_env()) {
+  if (inherits(specs, "calendar_dynamic_specs")) {
+    return(calendar_resolve_dynamic(specs, calendar, call = call))
+  }
+  lapply(specs, calendar_resolve_level, calendar = calendar, call = call)
+}
+
+#' Resolve one granule spec against a calendar
+#' @param spec A spec with `quo`, `name` and optionally a defaulting policy:
+#'   `is_default`/`unit`/`fallback` (see `eval_granule_default()`) or
+#'   `default` (is the resolved granule the same as this default's?).
+#' @inheritParams calendar_resolve_granules
+#' @noRd
+calendar_resolve_level <- function(spec, calendar, call = caller_env()) {
+  granule <- if (is.null(spec$unit)) {
+    eval_granule(spec$quo, calendar, arg = spec$name, call = call)
+  } else {
+    eval_granule_default(
+      spec$quo,
+      spec$is_default,
+      spec$unit,
+      spec$fallback,
+      calendar,
+      arg = spec$name,
+      call = call
+    )
+  }
+  is_default <- isTRUE(spec$is_default)
+  if (!is.null(spec$default)) {
+    is_default <- identical(
+      granule,
+      eval_granule(spec$default, calendar, arg = spec$name, call = call)
+    )
+  }
+  list(
+    role = spec$role,
+    granule = granule,
+    name = spec$name,
+    is_default = is_default,
+    needs_finer = isTRUE(spec$needs_finer),
+    extent = spec$extent %||% TRUE
+  )
+}
+
+#' Resolve a list granule argument that was not written as a literal list
+#'
+#' Evaluated whole against the calendar mask, then reduced entry by entry.
+#' @param specs A `calendar_dynamic_specs`, from `calendar_list_specs()`.
+#' @inheritParams calendar_resolve_granules
+#' @noRd
+calendar_resolve_dynamic <- function(specs, calendar, call = caller_env()) {
+  arg <- specs$arg
+  value <- eval_tidy(specs$quo, data = calendar)
+  if (is.null(value)) {
+    return(list())
+  }
+  if (!is.list(value) || is.object(value)) {
+    cli::cli_abort(
+      c(
+        "{.arg {arg}} must be a list of granules, not
+         {.obj_type_friendly {value}}.",
+        i = "Name each entry by its role, such as
+             {.code list(row = week(1L))}."
+      ),
+      call = call
+    )
+  }
+  entry_names <- names(value) %||% rep("", length(value))
+  check_granule_names(
+    entry_names,
+    arg,
+    specs$allowed,
+    specs$repeats,
+    call = call
+  )
+  keep <- !vapply(value, is.null, logical(1))
+  value <- value[keep]
+  entry_names <- entry_names[keep]
+  out <- Map(
+    function(x, role, i) {
+      name <- calendar_entry_name(arg, role, i, entry_names)
+      list(
+        role = role,
+        granule = duration_as_granule(x, arg = name, call = call),
+        name = name,
+        is_default = FALSE,
+        needs_finer = FALSE,
+        extent = TRUE
       )
+    },
+    value,
+    entry_names,
+    seq_along(value)
+  )
+  names(out) <- if (arg == "decorative") entry_names else NULL
+  out
+}
+
+#' Cut the time axis at every calendar boundary
+#'
+#' The cuts a panel is laid out from. Called from
+#' `CoordCalendar$compute_cuts()`, in native time. Levels that do not fit
+#' the hierarchy are dropped or reported first (`calendar_fit_levels()`).
+#' @param time_range The panel's full time range, in the scale's own time
+#'   type.
+#' @param granules The resolved granules, from `calendar_resolve_granules()`.
+#' @param call The call to report a level that does not fit against.
+#' @returns A list of:
+#'   * `granules`: as passed in.
+#'   * `roles`: the role of each layout level, finest first.
+#'   * `level_cuts`: where each instance of each level starts, one entry per
+#'     level, `NULL` for a level the panel does not have (resolved to
+#'     nothing, dropped, or failed to cut). The coarsest level is cut over
+#'     `time_range` (when it sets the extent, `has_top`); the rest over
+#'     `span`.
+#'   * `row_granule`: the finest level's granule, which the time axis is
+#'     folded by (see `CoordCalendar$loop_granule()`), or `NULL`.
+#'   * `top_cuts`: the coarsest level's cuts, or `time_range` itself when
+#'     there is none or it does not set the calendar's extent (`has_top`).
+#'   * `row_grid`: the row-aligned grid the finest level is measured on.
+#'   * `row_window`: the window one row covers, which the time axis is drawn
+#'     against (see `CoordCalendar$window()`).
+#'   * `span`: everything any granule of the calendar reaches.
+#'   * `block_cuts`: where each block starts, over `span`, or `NULL`.
+#' @noRd
+calendar_compute_cuts <- function(time_range, granules, call = caller_env()) {
+  roles <- vapply(granules$layout, `[[`, character(1), "role")
+  live <- calendar_fit_levels(granules$layout, time_range, call = call)
+  live_at <- which(!vapply(live, is.null, logical(1)))
+
+  top <- if (length(live_at)) live_at[length(live_at)] else NULL
+  first <- if (length(live_at)) live_at[1L] else NULL
+  # The coarsest level widens the calendar out to its own boundaries, unless
+  # it came from the `rows`/`panes` shorthands: only `cols` ever did that.
+  has_top <- !is.null(top) && isTRUE(granules$layout[[top]]$extent)
+  top_cuts <- if (!has_top) {
+    time_range
+  } else {
+    calendar_axis_cuts(
+      time_range,
+      live[[top]],
+      fallback = time_range,
+      name = granules$layout[[top]]$name
+    )
+  }
+  # One row grid, aligned to the finest level's boundaries across the whole
+  # axis, so a position within a row means the same thing in every column.
+  # Rows are cut short from it in `calendar_pieces()` wherever a coarser
+  # boundary falls inside one.
+  row_granule <- if (is.null(first)) NULL else live[[first]]
+  row_grid <- calendar_row_cuts(top_cuts, row_granule)
+  row_window <- c(row_grid[1], row_grid[1] + max(diff(row_grid)))
+  # The levels between are cut over the whole calendar, like the finest and
+  # coarsest, since a row cannot straddle any of them.
+  span <- calendar_span(top_cuts, row_grid)
+
+  level_cuts <- vector("list", length(roles))
+  for (k in live_at) {
+    level_cuts[k] <- list(
+      if (identical(k, top) && has_top) {
+        top_cuts
+      } else if (identical(k, first)) {
+        row_grid
+      } else {
+        calendar_axis_cuts(span, live[[k]], name = granules$layout[[k]]$name)
+      }
+    )
+  }
+
+  list(
+    granules = granules,
+    roles = roles,
+    level_cuts = level_cuts,
+    row_granule = row_granule,
+    top_cuts = top_cuts,
+    has_top = has_top,
+    row_grid = row_grid,
+    row_window = row_window,
+    span = span,
+    block_cuts = calendar_axis_cuts(span, granules$block, name = "blocks")
+  )
+}
+
+#' Which layout levels fit the granule hierarchy?
+#'
+#' Every level must be strictly coarser than the one before it: its shortest
+#' instance longer than the previous level's shortest, and the previous
+#' level's longest no longer than its own longest. Checked on cuts over the
+#' panel's own range, since only they know how long each granule is there.
+#'
+#' A level that coincides exactly with the level before it is allowed too
+#' (each instance then holds one of the other), except where the level
+#' before is the finest, which would leave nothing for it to group: so a
+#' pane may span a whole column, but not a single row.
+#'
+#' A level that does not fit is dropped if it was left at a default (see
+#' `calendar_layout_specs()`), trying the coarser level's default first,
+#' then the finer one's; otherwise it is an error naming both levels.
+#' @param levels The resolved layout levels, from
+#'   `calendar_resolve_granules()`.
+#' @param time_range The panel's full time range.
+#' @param call The call to report a level that does not fit against.
+#' @returns The granule of every level that is kept, `NULL` for the rest.
+#' @noRd
+calendar_fit_levels <- function(levels, time_range, call = caller_env()) {
+  granules <- lapply(levels, `[[`, "granule")
+  lengths <- vector("list", length(levels))
+  identical_cuts <- function(a, b) {
+    length(a$cuts) == length(b$cuts) &&
+      all(abs(a$cuts - b$cuts) <= time_tol(a$cuts, c(diff(a$cuts), diff(b$cuts))))
+  }
+  for (k in seq_along(levels)) {
+    if (is.null(granules[[k]])) {
+      next
     }
-    # `granules[[arg]] <- NULL` would drop the entry, not record `NULL`.
-    granules[arg] <- list(resolved)
-    # A calendar without weeks has no default rows, so its panes form them.
-    if (arg == "rows" && isTRUE(spec$is_default) && is.null(resolved)) {
-      granules$panes_are_rows <- TRUE
+    cuts <- calendar_axis_cuts(time_range, granules[[k]], name = levels[[k]]$name)
+    if (is.null(cuts)) {
+      # Failed to cut; `calendar_axis_cuts()` has warned.
+      granules[k] <- list(NULL)
+      next
     }
-    if (!is.null(spec$default)) {
-      granules$pane_default <- identical(
-        resolved,
-        eval_granule(spec$default, calendar, arg = arg, call = call)
+    cuts <- as.numeric(cuts)
+    lengths[[k]] <- list(cuts = cuts, len = diff(cuts))
+  }
+
+  kept <- integer()
+  drop <- function(k) granules[k] <<- list(NULL)
+  for (k in seq_along(levels)) {
+    if (is.null(granules[[k]])) {
+      next
+    }
+    this <- levels[[k]]
+    repeat {
+      if (length(kept) == 0L) {
+        if (this$is_default && this$needs_finer) {
+          drop(k)
+        } else {
+          kept <- k
+        }
+        break
+      }
+      prev_k <- kept[length(kept)]
+      prev <- levels[[prev_k]]
+      a <- lengths[[prev_k]]
+      b <- lengths[[k]]
+      tol <- time_tol(c(a$cuts, b$cuts), c(a$len, b$len))
+      too_fine <- max(a$len) > max(b$len) + tol
+      not_coarser <- min(b$len) <= min(a$len) + tol
+      if (not_coarser && !too_fine && length(kept) > 1L) {
+        not_coarser <- !identical_cuts(a, b)
+      }
+      if (!too_fine && !not_coarser) {
+        kept <- c(kept, k)
+        break
+      }
+      if (this$is_default) {
+        drop(k)
+        break
+      }
+      if (prev$is_default) {
+        drop(prev_k)
+        kept <- kept[-length(kept)]
+        next
+      }
+      if (too_fine) {
+        cli::cli_abort(
+          c(
+            "{.arg {prev$name}} must not be coarser than {.arg {this$name}}.",
+            i = "Each level of the layout groups whole instances of the level
+                 before it, so it cannot be shorter than one."
+          ),
+          call = call
+        )
+      }
+      cli::cli_abort(
+        c(
+          "{.arg {this$name}} must be coarser than {.arg {prev$name}}.",
+          i = "Each level of the layout groups whole instances of the level
+               before it, so it cannot be shorter than one."
+        ),
+        call = call
       )
     }
   }
   granules
 }
 
-#' Cut the time axis at every calendar boundary
-#'
-#' The cuts a panel is laid out from. Called from
-#' `CoordCalendar$compute_cuts()`, in native time.
-#' @param time_range The panel's full time range, in the scale's own time
-#'   type.
-#' @param granules The resolved granules, from `calendar_resolve_granules()`.
-#' @returns A list of:
-#'   * `granules`: as passed in.
-#'   * `col_cuts`: where each column starts, in native time.
-#'   * `row_grid`: the row-aligned grid the rows are measured on.
-#'   * `row_window`: the window one row covers, which the time axis is drawn
-#'     against (see `CoordCalendar$window()`).
-#'   * `span`: everything any granule of the calendar reaches.
-#'   * `block_cuts`, `pane_cuts`: where each block and pane of rows starts,
-#'     over `span`, or `NULL` for a calendar with no blocks/panes.
-#' @noRd
-calendar_compute_cuts <- function(time_range, granules) {
-  col_cuts <- calendar_axis_cuts(
-    time_range,
-    granules$cols,
-    fallback = time_range,
-    name = "cols"
-  )
-  # One row grid, aligned to `rows` boundaries across the whole axis, so a
-  # position within a row means the same thing in every column. Rows are
-  # cut short from it in `calendar_panel_cuts()` wherever a coarser granule
-  # falls inside one.
-  row_grid <- calendar_row_cuts(col_cuts, granules$rows)
-  row_window <- c(row_grid[1], row_grid[1] + max(diff(row_grid)))
-  # `blocks`/`panes` cut over the whole calendar, like `rows`/`cols`, since
-  # a row cannot straddle either.
-  span <- calendar_span(col_cuts, row_grid)
-
-  list(
-    granules = granules,
-    col_cuts = col_cuts,
-    row_grid = row_grid,
-    row_window = row_window,
-    span = span,
-    block_cuts = calendar_axis_cuts(span, granules$blocks, name = "blocks"),
-    pane_cuts = calendar_axis_cuts(span, granules$panes, name = "panes")
-  )
-}
-
 #' Attach a panel's cuts to its params
 #'
 #' Builds the bulk of what a calendar panel needs: the numeric cuts, the
-#' pane-fit check, the pieces the grid is built from, the cell gridlines, the
-#' shared grid state, and every granule's instance table. Called from
+#' pieces the grid is built from, the cell gridlines, the shared grid state,
+#' and every labelled granule's instance table. Called from
 #' `CoordCalendar$panel_cuts()`.
 #' @param cut_params The panel params being built.
 #' @param cuts This panel's cuts, from `calendar_compute_cuts()`.
@@ -803,7 +1304,6 @@ calendar_compute_cuts <- function(time_range, granules) {
 #'   instance table built eagerly.
 #' @param grid The build's grid environment (`coord$.grid`), grown here to fit
 #'   this panel.
-#' @param call The call to report a `panes` granule that does not fit against.
 #' @returns `cut_params`, with the calendar's own fields attached.
 #' @noRd
 calendar_panel_cuts <- function(
@@ -812,64 +1312,43 @@ calendar_panel_cuts <- function(
   trans,
   time_scale,
   label_formats,
-  grid,
-  call = caller_env()
+  grid
 ) {
-  # This panel's own resolved granules, which travel with its cuts rather
-  # than on the coord. Not to be confused with `cut_params$granule_instances`
-  # below, which is one instance table per granule.
-  granules <- cuts$granules
-
   # Cutting happens in transformed data space, which is what `transform()`
   # receives.
   as_num <- function(x) {
     if (is.null(x)) NULL else as.numeric(trans$transform(x))
   }
-  cut_params$col_cuts <- as_num(cuts$col_cuts)
+  cut_params$roles <- cuts$roles
+  cut_params$level_cuts <- lapply(cuts$level_cuts, as_num)
+  cut_params$top_cuts <- as_num(cuts$top_cuts)
   cut_params$row_cuts <- as_num(cuts$row_grid)
   cut_params$block_cuts <- as_num(cuts$block_cuts)
-  cut_params$pane_cuts <- as_num(cuts$pane_cuts)
 
-  if (!is.null(cut_params$pane_cuts)) {
-    fits <- check_pane_granule(
-      cut_params$pane_cuts,
-      cut_params$row_cuts,
-      cut_params$col_cuts,
-      !is.null(granules$cols),
-      is_default = granules$pane_default,
-      has_row = !granules$panes_are_rows,
-      call = call
-    )
-    # A defaulted `panes` that does not fit is dropped.
-    if (!fits) {
-      cut_params$pane_cuts <- NULL
-    }
-  }
-
-  # Every row of every column, cut wherever a `cols`, `panes`, `blocks` or
-  # `rows` boundary falls. What `cut_data()` folds data by.
+  # Every row of every column, cut wherever a boundary of any layout level
+  # falls. What `cut_data()` folds data by.
   cut_params$pieces <- calendar_pieces(
-    col_cuts = cut_params$col_cuts,
+    level_cuts = cut_params$level_cuts,
     row_cuts = cut_params$row_cuts,
-    pane_cuts = cut_params$pane_cuts,
-    block_cuts = cut_params$block_cuts,
+    top_cuts = cut_params$top_cuts,
     close = calendar_close(
-      cut_params$col_cuts,
-      cut_params$row_cuts,
-      cut_params$pane_cuts,
-      cut_params$block_cuts,
-      has_col = !is.null(granules$cols)
+      cut_params$top_cuts,
+      cut_params$level_cuts,
+      has_top = cuts$has_top
     )
   )
   cut_params$cell_breaks <- calendar_cell_breaks(
     cuts$row_window,
-    granules$cells,
+    cuts$granules$cell,
     trans
   )
 
   # Grow the shared grid to fit this panel, so facets share a layout.
-  grid$n_col <- max(grid$n_col, length(cuts$col_cuts) - 1L)
-  calendar_add_pane_rows(grid, calendar_pane_rows(cut_params$pieces))
+  calendar_add_counts(
+    grid,
+    cuts$roles,
+    calendar_piece_counts(cut_params$pieces)
+  )
 
   # What every granule's instance table is built from.
   cut_params$granule_source <- calendar_granule_source(
@@ -879,8 +1358,7 @@ calendar_panel_cuts <- function(
     # keeps a cell's origin aligned with the row it subdivides, even under
     # daylight saving drift.
     cell_span = c(cuts$row_grid[1], cuts$span[2]),
-    col_times = cuts$col_cuts,
-    cell = granules$cells,
+    cell = cuts$granules$cell,
     trans = trans
   )
   # Unlabelled granules build their instance table lazily in
@@ -897,28 +1375,69 @@ calendar_panel_cuts <- function(
   # Reference (not copy), so draw-time code sees this build's own grid.
   cut_params$grid <- grid
 
-  # Per-panel cache for `piece_rows()`, since a piece's row also depends on
-  # this panel's own `pieces`.
-  cut_params$piece_row_cache <- new_environment()
+  # Per-panel cache for `piece_tracks()`, since a piece's tile also depends
+  # on this panel's own `pieces`.
+  cut_params$piece_track_cache <- new_environment()
 
   cut_params
 }
 
-#' Grow the shared grid's pane row counts to fit one panel
+#' A fresh grid environment for one build
+#' @param spacing The gap each role leaves between its instances, as a
+#'   fraction of a tile: a named list, a missing role leaving none.
+#' @noRd
+calendar_new_grid <- function(spacing = list()) {
+  new_environment(list(
+    roles = NULL,
+    spacing = spacing,
+    counts = NULL,
+    geometry = calendar_grid_geometry(character(), list(1L), spacing),
+    n_row = 1L,
+    n_col = 1L,
+    version = 0L
+  ))
+}
+
+#' Grow the shared grid's slot sizes to fit one panel
+#'
+#' Recomputes the grid's geometry whenever a slot grows, and bumps its
+#' `version` so cached piece placements are recomputed too.
 #' @param grid This build's grid environment (`CoordCalendar$.grid`),
 #'   mutated in place.
-#' @param pane_rows The row count of each of this panel's panes, from
-#'   `calendar_pane_rows()`.
+#' @param roles The role of each layout level, finest first.
+#' @param counts This panel's slot sizes, from `calendar_piece_counts()`.
 #' @noRd
-calendar_add_pane_rows <- function(grid, pane_rows) {
-  n <- max(length(pane_rows), length(grid$pane_rows))
-  grid$pane_rows <- pmax(
-    pad_zeros(grid$pane_rows, n),
-    pad_zeros(pane_rows, n)
-  )
-  grid$n_row <- sum(grid$pane_rows)
-  grid$row_pane <- rep(seq_along(grid$pane_rows), grid$pane_rows)
-  invisible(grid$pane_rows)
+calendar_add_counts <- function(grid, roles, counts) {
+  if (is.null(grid$roles)) {
+    grid$roles <- roles
+  } else if (!identical(grid$roles, roles)) {
+    cli::cli_abort(
+      "Every panel of a calendar must have the same layout.",
+      .internal = TRUE
+    )
+  }
+  old <- grid$counts
+  merged <- if (is.null(old)) {
+    counts
+  } else {
+    Map(
+      function(a, b) {
+        n <- max(length(a), length(b))
+        pmax(pad_zeros(a, n), pad_zeros(b, n))
+      },
+      old,
+      counts
+    )
+  }
+  if (identical(merged, old)) {
+    return(invisible(merged))
+  }
+  grid$counts <- merged
+  grid$geometry <- calendar_grid_geometry(roles, merged, grid$spacing)
+  grid$n_row <- length(grid$geometry$layout$row$y)
+  grid$n_col <- length(grid$geometry$layout$col$x)
+  grid$version <- grid$version + 1L
+  invisible(merged)
 }
 
 #' A calendar's render-time context
@@ -928,22 +1447,25 @@ calendar_add_pane_rows <- function(grid, pane_rows) {
 #' @param coord The `CoordCalendar`.
 #' @param panel_params Panel params, set up by `CoordCalendar$panel_cuts()`.
 #' @param theme The plot's theme.
-#' @returns A list with `layout` (from `coord$grid_layout()`), `piece_rows`
-#'   (from `coord$piece_rows()`), `theme` and `transpose` (from
+#' @returns A list with `layout` (from `coord$grid_layout()`), `geometry`
+#'   (the grid's, from `calendar_grid_geometry()`), `tracks` (from
+#'   `coord$piece_tracks()`), `theme` and `transpose` (from
 #'   `calendar_transposition()`).
 #' @noRd
 calendar_render_context <- function(coord, panel_params, theme) {
   list(
     layout = coord$grid_layout(panel_params),
-    piece_rows = coord$piece_rows(panel_params),
+    geometry = panel_params$grid$geometry,
+    tracks = coord$piece_tracks(panel_params),
     theme = theme,
-    transpose = calendar_transposition(coord$is_flipped)
+    transpose = calendar_transposition(coord$is_flipped),
+    flipped = isTRUE(coord$is_flipped)
   )
 }
 
 #' How a calendar maps onto the physical axes
 #'
-#' `calendar_layout()` measures the grid in one orientation only (columns
+#' `calendar_grid_geometry()` measures the grid in one orientation only (columns
 #' along time, rows across it, top to bottom); this maps that onto the
 #' panel's actual `x`/`y`, differently for `time = "y"` than `time = "x"`.
 #'
@@ -956,7 +1478,7 @@ calendar_render_context <- function(coord, panel_params, theme) {
 #' @param flip `coord$is_flipped`: does time run up the panel rather than
 #'   across it?
 #' @returns A list of:
-#'   * `track()`: where one dimension of `calendar_layout()` sits on the
+#'   * `track()`: where one dimension of `calendar_grid_geometry()` sits on the
 #'     physical axis it runs along, as `pos`/`extent`.
 #'   * `box()`: a whole tile, from its along/across position and extent, as
 #'     physical `x`/`y`/`width`/`height`.
@@ -1438,85 +1960,176 @@ cut_spacings <- function(...) {
 #' The single source of truth for where each calendar tile sits: read by
 #' data placement, panel decoration and the repeated axes.
 #'
+#' The grid is a tree of slots. A slot of the finest level is a single tile,
+#' one unit along and across. A slot of any coarser level holds slots of the
+#' level below, stacked in that level's direction with its gap between them:
+#' as many as the most children any item of that level holds in that
+#' ordinal position (`counts`), across every column and panel. Since a
+#' slot's size depends only on its level and ordinal, every second pane of
+#' every column starts at the same row, however many rows each first pane
+#' actually needed. The panel is the coarsest level's slots stacked the same
+#' way.
+#'
+#' A tile's offset in a direction is the sum, over every level stacking in
+#' that direction, of the extents of the slots before its own and their gaps
+#' (`cum`). The tracks of a direction are every offset any tile of the tree
+#' takes (whether or not any panel puts a piece there), each one unit long.
+#'
 #' Positions are npc within the panel, always in unflipped orientation (rows
 #' stacked vertically, columns side by side); `calendar_transposition()`
 #' maps them onto the physical axes.
 #'
-#' @param n_row,n_col The row and column counts, `panel_params$grid$n_row`/
-#'   `panel_params$grid$n_col`.
-#' @param row_pane Pane index of each row, as `loop_index()` gives it, or
-#'   `NULL` for a single pane. Rows in adjacent panes are separated by a gap.
-#' @param spacing Gap sizes as a named list, each entry a fraction of one
-#'   tile's own extent rather than an absolute `unit()`: `pane` between panes
-#'   of rows, `col` between columns. A missing entry is no gap, which gives
-#'   back the seamless edge-to-edge grid.
-#' @returns A list with `col` (`x`, the left edge of each column, and `width`)
-#'   and `row` (`y`, the bottom edge of each row, and `height`). Rows are
-#'   indexed from the top, as everywhere else in the calendar, so `row$y`
-#'   decreases.
+#' @param roles The role of each layout level, finest first (see
+#'   `calendar_layout_roles`).
+#' @param counts Slot sizes, one entry per level: `counts[[k]][j]` is the
+#'   most level-`k` items held by any item of level `k + 1` (or the panel,
+#'   for the coarsest) that is itself the `j`-th of its parent. See
+#'   `calendar_piece_counts()`.
+#' @param spacing Gap sizes as a named list by role, each entry a fraction of
+#'   one tile's own extent rather than an absolute `unit()`. A missing entry
+#'   is no gap, which gives back the seamless edge-to-edge grid.
+#' @returns A list of:
+#'   * `layout`: `col` (`x`, the left edge of each column, and `width`) and
+#'     `row` (`y`, the bottom edge of each row, and `height`). Rows are
+#'     indexed from the top, as everywhere else in the calendar, so `row$y`
+#'     decreases.
+#'   * `dirs`, `cum`: each level's direction, and the offset each of its
+#'     slots starts at within its parent, for `calendar_piece_tracks()`.
+#'   * `along`, `across`: per direction, the `offset` of each track (in
+#'     tiles) and, between each pair of neighbouring tracks, the `owner` role
+#'     (the coarsest level stacking in that direction to separate them) and
+#'     the `gap` left between them.
 #' @noRd
-calendar_layout <- function(n_row, n_col, row_pane = NULL, spacing = list()) {
-  col_gaps <- rep(as.numeric(spacing$col %||% 0), max(n_col - 1L, 0L))
-  row_gaps <- if (is.null(row_pane)) {
-    rep(0, max(n_row - 1L, 0L))
-  } else {
-    # A panel with fewer rows than the grid carries on in its last pane.
-    row_pane <- rep_len_last(row_pane, n_row)
-    as.numeric(spacing$pane %||% 0) * (diff(row_pane) != 0L)
+calendar_grid_geometry <- function(roles, counts, spacing = list()) {
+  n_level <- length(roles)
+  if (n_level == 0L) {
+    return(list(
+      layout = list(
+        col = list(x = 0, width = 1),
+        row = list(y = 0, height = 1)
+      ),
+      dirs = character(),
+      cum = list(),
+      along = list(offset = 0, owner = character(), gap = numeric()),
+      across = list(offset = 0, owner = character(), gap = numeric())
+    ))
+  }
+  dirs <- calendar_role_dir(roles)
+  gaps <- vapply(
+    roles,
+    function(role) as.numeric(spacing[[role]] %||% 0),
+    numeric(1),
+    USE.NAMES = FALSE
+  )
+  # Column 1 measures along the time axis, column 2 across it.
+  dim_of <- function(dir) if (dir == "along") 1L else 2L
+  # The extent of a run of slots stacked in `dir`, separated by `gap`.
+  stack <- function(ext, dir, gap) {
+    n <- nrow(ext)
+    out <- c(max(ext[, 1L]), max(ext[, 2L]))
+    d <- dim_of(dir)
+    out[d] <- sum(ext[, d]) + (n - 1L) * gap
+    out
   }
 
-  cols <- calendar_tiles(n_col, col_gaps)
-  rows <- calendar_tiles(n_row, row_gaps)
-  list(
-    col = list(x = cols$pos, width = cols$extent),
-    # Rows are indexed from the top; npc `y` measures from the bottom.
-    row = list(y = 1 - (rows$pos + rows$extent), height = rows$extent)
-  )
-}
-
-#' Equally sized tiles separated by gaps, filling `[0, 1]`
-#' @param n Number of tiles.
-#' @param gaps Gap following each of the first `n - 1` tiles, as a fraction of
-#'   one tile's extent.
-#' @returns A list with `pos` (the start of each tile) and `extent` (the shared
-#'   tile size, one per tile).
-#' @noRd
-calendar_tiles <- function(n, gaps) {
-  extent <- 1 / (n + sum(gaps))
-  list(
-    pos = cumsum(c(0, 1 + gaps))[seq_len(n)] * extent,
-    extent = rep(extent, n)
-  )
-}
-
-#' Extend a vector to a length by repeating its last value
-#' @noRd
-rep_len_last <- function(x, n) {
-  if (length(x) >= n) {
-    return(x[seq_len(n)])
+  n_slots <- vapply(counts, function(n) max(c(n, 1L)), numeric(1))
+  ext <- vector("list", n_level)
+  ext[[1L]] <- matrix(1, nrow = n_slots[1L], ncol = 2L)
+  for (k in seq_len(n_level)[-1L]) {
+    children <- pad_zeros(counts[[k - 1L]], n_slots[k])
+    ext[[k]] <- t(vapply(
+      seq_len(n_slots[k]),
+      function(j) {
+        n <- max(children[j], 1L)
+        stack(
+          ext[[k - 1L]][seq_len(n), , drop = FALSE],
+          dirs[k - 1L],
+          gaps[k - 1L]
+        )
+      },
+      numeric(2)
+    ))
   }
-  c(x, rep(x[length(x)], n - length(x)))
+  n_top <- max(c(counts[[n_level]], 1L))
+  panel <- stack(
+    ext[[n_level]][seq_len(n_top), , drop = FALSE],
+    dirs[n_level],
+    gaps[n_level]
+  )
+
+  cum <- lapply(seq_len(n_level), function(k) {
+    size <- ext[[k]][, dim_of(dirs[k])] + gaps[k]
+    c(0, cumsum(size))[seq_len(nrow(ext[[k]]))]
+  })
+
+  # Every tile of the tree, walked down from the panel.
+  ord <- matrix(0L, nrow = n_top, ncol = n_level)
+  ord[, n_level] <- seq_len(n_top)
+  offset <- matrix(0, nrow = n_top, ncol = 2L)
+  offset[, dim_of(dirs[n_level])] <- cum[[n_level]][seq_len(n_top)]
+  for (k in rev(seq_len(n_level - 1L))) {
+    children <- pad_zeros(counts[[k]], n_slots[k + 1L])
+    n <- pmax(children[ord[, k + 1L]], 1L)
+    keep <- rep(seq_len(nrow(ord)), n)
+    i <- sequence(n)
+    ord <- ord[keep, , drop = FALSE]
+    ord[, k] <- i
+    offset <- offset[keep, , drop = FALSE]
+    d <- dim_of(dirs[k])
+    offset[, d] <- offset[, d] + cum[[k]][i]
+  }
+
+  tracks <- function(dir) {
+    at <- offset[, dim_of(dir)]
+    o <- order(at)
+    at <- at[o]
+    # Tracks are a whole tile apart at least, so this cannot merge two.
+    first <- c(TRUE, diff(at) > 0.5)
+    at <- at[first]
+    levels <- which(dirs == dir)
+    tuple <- ord[o, levels, drop = FALSE][first, , drop = FALSE]
+    n <- length(at)
+    owner <- character(max(n - 1L, 0L))
+    for (b in seq_len(n - 1L)) {
+      differs <- levels[tuple[b, ] != tuple[b + 1L, ]]
+      owner[b] <- roles[if (length(differs)) max(differs) else levels[1L]]
+    }
+    list(offset = at, owner = owner, gap = diff(at) - 1)
+  }
+  along <- tracks("along")
+  across <- tracks("across")
+
+  list(
+    layout = list(
+      col = list(
+        x = along$offset / panel[1L],
+        width = rep(1 / panel[1L], length(along$offset))
+      ),
+      # Rows are indexed from the top; npc `y` measures from the bottom.
+      row = list(
+        y = 1 - (across$offset + 1) / panel[2L],
+        height = rep(1 / panel[2L], length(across$offset))
+      )
+    ),
+    dirs = dirs,
+    cum = cum,
+    along = along,
+    across = across
+  )
 }
 
 #' Extend a vector to a length with zeros
 #' @noRd
 pad_zeros <- function(x, n) {
-  c(x, rep(0L, n - length(x)))
-}
-
-#' The lengths of the runs a logical vector of run starts describes
-#' @param starts A logical vector, `TRUE` wherever a new run begins.
-#' @noRd
-run_lengths <- function(starts) {
-  diff(c(which(starts), length(starts) + 1L))
+  c(x, rep(0L, max(n - length(x), 0L)))
 }
 
 #' Split one dimension of the layout into gtable tracks
 #'
 #' A gap between calendar tiles becomes an empty track, since a gtable's
 #' tracks tile it end to end.
-#' @param dim One dimension of `calendar_layout()`'s result, i.e. a list of
-#'   position and extent.
+#' @param dim One dimension of `calendar_grid_geometry()`'s layout, i.e. a
+#'   list of position and extent.
 #' @param reverse `TRUE` when the gtable is built against the direction npc
 #'   measures in, as a column of gtable rows is (downwards, against `y`).
 #' @returns A list with `sizes` (npc track sizes, summing to 1) and `tile` (a
@@ -1584,42 +2197,49 @@ calendar_axis_gtable <- function(axis_grobs, ctx, axis, vertical) {
 
 #' The pieces the calendar grid is made of
 #'
-#' Cuts the axis at every `col`/`pane`/`block`/`row` boundary at once. Each
-#' piece is a maximal span falling in a single column, pane, block and row,
-#' so exactly one row of one column, and is folded onto the `row` it came
+#' Cuts the axis at every layout level's boundaries at once. Each piece is a
+#' maximal span falling in a single instance of every level, so exactly one
+#' tile of the grid, and is folded onto the row of the finest level it came
 #' from rather than its own start.
 #'
-#' @param col_cuts,row_cuts Numeric `col` cuts and `row` grid, the latter
-#'   spanning the whole axis rather than a single column.
-#' @param pane_cuts,block_cuts Numeric `pane`/`block` cuts, or `NULL` for a
-#'   calendar with no panes or blocks to cut at.
+#' Pieces run in time order, so the items of each level (an instance of the
+#' level, cut short at the boundaries of every coarser one) are runs of
+#' pieces, and each item's place within its parent is a count along those
+#' runs.
+#'
+#' @param level_cuts Numeric cuts of each layout level, finest first, `NULL`
+#'   for a level the panel does not have.
+#' @param row_cuts The numeric row grid, spanning the whole axis.
+#' @param top_cuts The numeric cuts of the coarsest level, or the time range
+#'   itself when there is none.
 #' @param close The numeric time the calendar closes at, from
 #'   `calendar_close()`. Cuts past it describe time the calendar has no room
 #'   for, and are dropped.
 #' @returns A list describing `length(cuts) - 1` pieces:
 #'   * `cuts`: the numeric boundaries, one more than there are pieces.
-#'   * `origins`: the start of the `row` each piece is a part of, to fold by.
-#'   * `col`: which column each piece is drawn in.
-#'   * `pane`,`pane_row`: which pane of that column, and which row within that
-#'     pane. Together with `panel_params$grid$pane_rows` these give the row of
-#'     the grid (`calendar_piece_rows()`); a calendar with no panes has one
-#'     pane holding every row.
-#'   * `pane_start`,`block_start`: does the piece start a new pane or block?
-#'     `block_start` is `NULL` where there are no blocks.
+#'   * `origins`: the start of the row each piece is a part of, to fold by.
+#'   * `start`: per level, does the piece open a new item of that level?
+#'     Every piece is an item of the finest level.
+#'   * `ord`: per level, the place of the piece's item within its parent
+#'     item (the panel, for the coarsest level).
 #' @noRd
-calendar_pieces <- function(col_cuts, row_cuts, pane_cuts, block_cuts, close) {
-  start <- col_cuts[1L]
+calendar_pieces <- function(level_cuts, row_cuts, top_cuts, close) {
+  start <- top_cuts[1L]
   # Cuts from different granules reaching the same boundary can differ in
   # the last bit or two, so they're compared with a tolerance (`time_tol()`)
   # rather than matched exactly.
   tol <- time_tol(
     c(start, close),
-    cut_spacings(col_cuts, row_cuts, pane_cuts, block_cuts)
+    inject(cut_spacings(top_cuts, row_cuts, !!!level_cuts))
   )
 
-  # The last column cut closes the columns rather than opening one, so it
-  # never cuts a row; `close` says where the calendar's last row ends.
-  inner <- c(col_cuts[-length(col_cuts)], row_cuts, pane_cuts, block_cuts)
+  # The last cut of the coarsest level closes it rather than opening a new
+  # instance, so it never cuts a row; `close` says where the last row ends.
+  inner <- c(
+    top_cuts[-length(top_cuts)],
+    row_cuts,
+    unlist(level_cuts, use.names = FALSE)
+  )
   inner <- sort(inner[inner > start + tol & inner < close - tol])
   if (length(inner) > 0L) {
     inner <- inner[c(TRUE, diff(inner) > tol)]
@@ -1627,69 +2247,85 @@ calendar_pieces <- function(col_cuts, row_cuts, pane_cuts, block_cuts, close) {
   cuts <- c(start, inner, close)
 
   n <- length(cuts) - 1L
-  starts <- cuts[-length(cuts)]
-  col <- loop_index(starts, col_cuts)
-  pane <- if (is.null(pane_cuts)) rep(1L, n) else loop_index(starts, pane_cuts)
-
-  # Pieces run in time order, so each ordinal is a count along the runs of
-  # the level above it.
-  new_col <- c(TRUE, col[-1L] != col[-n])
-  pane_start <- new_col | c(TRUE, pane[-1L] != pane[-n])
-  pane_lengths <- run_lengths(pane_start)
+  # Placed by the middle of each piece, clear of the boundaries the cuts of
+  # different levels may disagree on in the last bit or two.
+  mid <- (cuts[-1L] + cuts[-length(cuts)]) / 2
+  n_level <- length(level_cuts)
+  starts <- vector("list", n_level)
+  ord <- vector("list", n_level)
+  parent <- c(TRUE, rep(FALSE, n - 1L))
+  for (k in rev(seq_len(n_level))) {
+    opens <- parent
+    if (k == 1L) {
+      opens <- rep(TRUE, n)
+    } else if (!is.null(level_cuts[[k]])) {
+      inst <- loop_index(mid, level_cuts[[k]])
+      opens <- opens | c(TRUE, inst[-1L] != inst[-n])
+    }
+    count <- cumsum(opens)
+    first <- which(parent)
+    ord[[k]] <- count - count[first][cumsum(parent)] + 1L
+    starts[[k]] <- opens
+    parent <- opens
+  }
 
   list(
     cuts = cuts,
-    origins = row_cuts[loop_index(starts, row_cuts)],
-    col = col,
-    pane = rep(sequence(run_lengths(new_col[pane_start])), pane_lengths),
-    pane_row = sequence(pane_lengths),
-    pane_start = pane_start,
-    block_start = if (!is.null(block_cuts)) {
-      block <- loop_index(starts, block_cuts)
-      new_col | c(TRUE, block[-1L] != block[-n])
+    origins = row_cuts[loop_index(mid, row_cuts)],
+    start = starts,
+    ord = ord
+  )
+}
+
+#' The slots a panel's pieces need
+#'
+#' For each level, the most items any item of the level above holds, per
+#' the ordinal of that parent: the `counts` of `calendar_grid_geometry()`.
+#' @param pieces The panel's pieces, from `calendar_pieces()`.
+#' @returns A list of integer vectors, one per level, finest first. The
+#'   coarsest level's is a single count, of the items in the panel.
+#' @noRd
+calendar_piece_counts <- function(pieces) {
+  n_level <- length(pieces$ord)
+  if (n_level == 0L) {
+    return(list())
+  }
+  n <- length(pieces$cuts) - 1L
+  counts <- vector("list", n_level)
+  for (k in seq_len(n_level - 1L)) {
+    first <- which(pieces$start[[k + 1L]])
+    last <- c(first[-1L] - 1L, n)
+    children <- pieces$ord[[k]][last]
+    slot <- pieces$ord[[k + 1L]][first]
+    out <- integer(max(slot))
+    for (j in unique(slot)) {
+      out[j] <- max(children[slot == j])
     }
-  )
+    counts[[k]] <- out
+  }
+  counts[[n_level]] <- max(pieces$ord[[n_level]])
+  counts
 }
 
-#' How many rows each pane of a panel's grid needs
-#'
-#' A pane is as tall as the most rows any one column puts in it.
-#' `vec_group_loc()` groups by value since `pieces$pane` restarts at 1 in
-#' every column (see `calendar_pieces()`).
+#' Which tile of the grid is each piece drawn in?
 #' @param pieces The panel's pieces, from `calendar_pieces()`.
-#' @returns An integer row count, one per pane.
+#' @param geometry The grid's geometry, from `calendar_grid_geometry()`.
+#' @returns A list of `row` and `col`, the track each piece is drawn in.
 #' @noRd
-calendar_pane_rows <- function(pieces) {
-  groups <- vctrs::vec_group_loc(pieces$pane)
-  rows <- integer(max(pieces$pane))
-  rows[groups$key] <- vapply(
-    groups$loc,
-    function(loc) max(pieces$pane_row[loc]),
-    integer(1)
+calendar_piece_tracks <- function(pieces, geometry) {
+  n <- length(pieces$cuts) - 1L
+  offset <- list(along = numeric(n), across = numeric(n))
+  for (k in seq_along(geometry$dirs)) {
+    dir <- geometry$dirs[k]
+    offset[[dir]] <- offset[[dir]] + geometry$cum[[k]][pieces$ord[[k]]]
+  }
+  # Tracks are a whole tile apart at least, so half a tile is a safe margin
+  # for the sums disagreeing in the last bit.
+  track <- function(at, tracks) findInterval(at + 0.5, tracks$offset)
+  list(
+    row = track(offset$across, geometry$across),
+    col = track(offset$along, geometry$along)
   )
-  rows
-}
-
-#' Which row of the grid is each piece drawn in?
-#'
-#' Panes align across the grid: every column's second pane starts at the
-#' same row.
-#' @param pieces The panel's pieces, from `calendar_pieces()`.
-#' @param pane_rows `panel_params$grid$pane_rows`, the row count of each
-#'   pane across every column and panel.
-#' @noRd
-calendar_piece_rows <- function(pieces, pane_rows) {
-  cumsum(c(0L, pane_rows))[pieces$pane] + pieces$pane_row
-}
-
-#' Invalidation key for anything derived from the shared grid
-#'
-#' Lets `CoordCalendar$grid_layout()`/`$piece_rows()` recompute their cache
-#' when `grid$pane_rows` has grown since.
-#' @param grid The build's grid environment, `panel_params$grid`.
-#' @noRd
-pane_rows_stamp <- function(grid) {
-  as.double(c(length(grid$pane_rows), sum(grid$pane_rows)))
 }
 
 # granule instances -----------------------------------------------------
@@ -1701,16 +2337,19 @@ pane_rows_stamp <- function(grid) {
 #' different position. Positions are derived the same way as for data: from
 #' the piece the instance falls in and the plain coord's own rescaling.
 #'
-#' @param granule One of `calendar_granules`.
+#' @param granule One of `calendar_granules`. `row`, `pane` and `col` cover
+#'   every layout level in that role.
 #' @param params The panel params, holding the numeric cuts, the pieces the
 #'   calendar is made of, and `granule_source` (see
 #'   `calendar_granule_source()`).
-#' @returns A data frame of `time` (native), `col`, `piece` (which the row is
-#'   resolved from at draw time, see `calendar_piece_rows()`), `last_piece`
-#'   (the last piece the instance covers, for a granule that holds whole rows;
-#'   `piece` itself for one that is a row) and `start`/`end` (the span of the
+#' @returns A data frame of `time` (native), `piece` (which the tile is
+#'   resolved from at draw time, see `calendar_piece_tracks()`), `last_piece`
+#'   (the last piece the instance covers, for an instance spanning several
+#'   pieces; `piece` itself otherwise) and `start`/`end` (the span of the
 #'   instance within its row's window, in npc); or `NULL` for a granule with
-#'   nothing to place.
+#'   nothing to place. A block's table also has `first` (does this segment
+#'   carry the block's label?) and `boundary` (does a block boundary open
+#'   it?).
 #' @noRd
 calendar_granule_table <- function(granule, params) {
   source <- params$granule_source
@@ -1740,34 +2379,135 @@ calendar_granule_table <- function(granule, params) {
         rescale = source$rescale
       )
     },
-    # Named by the time it starts at, a `row` boundary unless a coarser
-    # granule cut it short.
-    row = {
-      cuts <- pieces$cuts
-      n_piece <- length(cuts) - 1L
-      calendar_place_instances(
-        starts = cuts[seq_len(n_piece)],
-        ends = cuts[-1L],
-        pieces = pieces,
-        trans = source$trans,
-        rescale = source$rescale
-      )
-    },
-    block = calendar_group_instances(
+    block = calendar_block_instances(
+      params$block_cuts,
       pieces,
-      if (!is.null(params$block_cuts)) pieces$block_start,
-      source$trans
+      source$trans,
+      source$rescale
     ),
-    pane = calendar_group_instances(
-      pieces,
-      if (!is.null(params$pane_cuts)) pieces$pane_start,
-      source$trans
-    ),
-    col = calendar_col_instances(
-      source$col_times,
-      pieces,
-      length(params$col_cuts) - 1L
-    )
+    {
+      levels <- which(params$roles == granule)
+      tables <- lapply(levels, calendar_level_instances, params = params)
+      tables <- tables[!vapply(tables, is.null, logical(1))]
+      if (length(tables) == 0L) NULL else vctrs::vec_rbind(!!!tables)
+    }
+  )
+}
+
+#' Instances of one layout level
+#'
+#' The finest level's items are the pieces themselves, named by the time
+#' each starts at. A coarser level's items (an instance cut short at every
+#' coarser boundary) each hold a run of pieces: placed at the tile of the
+#' first and covering every one through the last (see
+#' `calendar_covered_instances()`, one rect per piece for a fill), named by
+#' the time in the middle of the item, clear of the boundaries it was cut at.
+#' @param k The level, counted from the finest.
+#' @param params The panel params.
+#' @noRd
+calendar_level_instances <- function(k, params) {
+  source <- params$granule_source
+  pieces <- params$pieces
+  if (k == 1L) {
+    cuts <- pieces$cuts
+    n_piece <- length(cuts) - 1L
+    return(calendar_place_instances(
+      starts = cuts[seq_len(n_piece)],
+      ends = cuts[-1L],
+      pieces = pieces,
+      trans = source$trans,
+      rescale = source$rescale
+    ))
+  }
+  if (is.null(params$level_cuts[[k]])) {
+    return(NULL)
+  }
+  cuts <- pieces$cuts
+  starts <- pieces$start[[k]]
+  first <- which(starts)
+  # An item runs until the next starts; the last runs to the calendar's end.
+  last <- c(first[-1L] - 1L, length(starts))
+  # Spanning the whole of the row it is placed at (not just the item's own
+  # first cell) keeps its label at the same edge wherever in the row the
+  # item starts.
+  vctrs::data_frame(
+    time = source$trans$inverse((cuts[first] + cuts[last + 1L]) / 2),
+    piece = first,
+    last_piece = last,
+    start = rep(0, length(first)),
+    end = rep(1, length(first))
+  )
+}
+
+#' Instances of the `block` granule
+#'
+#' Blocks are decoration: they never cut a row, so a block may start and end
+#' part way through one. A block is split into one segment per piece it
+#' covers, and restarts at each item of the coarsest layout level (so never
+#' spans two columns). Every segment is named by the middle of its block;
+#' the first carries the block's label.
+#' @param block_cuts The numeric block cuts, or `NULL` for no blocks.
+#' @param pieces The panel's pieces, from `calendar_pieces()`.
+#' @inheritParams calendar_place_instances
+#' @noRd
+calendar_block_instances <- function(block_cuts, pieces, trans, rescale) {
+  if (is.null(block_cuts)) {
+    return(NULL)
+  }
+  cuts <- pieces$cuts
+  start <- cuts[1L]
+  close <- cuts[length(cuts)]
+  tol <- time_tol(c(start, close), cut_spacings(cuts, block_cuts))
+  inner <- block_cuts[block_cuts > start + tol & block_cuts < close - tol]
+  seg <- sort(c(cuts, inner))
+  seg <- seg[c(TRUE, diff(seg) > tol)]
+  n <- length(seg) - 1L
+  seg_start <- seg[-length(seg)]
+  seg_end <- seg[-1L]
+  mid <- (seg_start + seg_end) / 2
+  piece <- loop_index(mid, cuts)
+  block <- loop_index(mid, block_cuts)
+
+  n_level <- length(pieces$start)
+  top_start <- if (n_level > 0L) {
+    pieces$start[[n_level]]
+  } else {
+    c(TRUE, rep(FALSE, length(cuts) - 2L))
+  }
+  opens_piece <- c(TRUE, piece[-1L] != piece[-n])
+  boundary <- c(FALSE, block[-1L] != block[-n])
+  first <- c(TRUE, rep(FALSE, n - 1L)) | boundary |
+    (opens_piece & top_start[piece])
+
+  inst <- cumsum(first)
+  open_at <- which(first)
+  close_at <- c(open_at[-1L] - 1L, n)
+  time <- trans$inverse((seg_start[open_at] + seg_end[close_at]) / 2)
+
+  pos <- seg_start - pieces$origins[piece] + pieces$origins[1L]
+  vctrs::data_frame(
+    time = vctrs::vec_slice(time, inst),
+    piece = piece,
+    last_piece = piece,
+    start = rescale(pos),
+    end = pmin(rescale(pos + (seg_end - seg_start)), 1),
+    first = first,
+    boundary = boundary
+  )
+}
+
+#' The span of each piece within its tile, in npc
+#' @param pieces The panel's pieces, from `calendar_pieces()`.
+#' @param rescale The time scale's `rescale()`.
+#' @returns A list of `from` and `to`, one each per piece.
+#' @noRd
+calendar_piece_spans <- function(pieces, rescale) {
+  cuts <- pieces$cuts
+  n <- length(cuts) - 1L
+  shift <- pieces$origins[1L] - pieces$origins
+  list(
+    from = rescale(cuts[seq_len(n)] + shift),
+    to = pmin(rescale(cuts[-1L] + shift), 1)
   )
 }
 
@@ -1782,22 +2522,18 @@ calendar_granule_table <- function(granule, params) {
 #' @param cell_span The span the `cell` granule is cut over, in the scale's
 #'   own time type, measured from the start of the row grid so cells stay
 #'   aligned to the rows they subdivide.
-#' @param col_times The column cuts in the scale's own time type, before
-#'   `setup_panel_params()` reduces them to numbers.
-#' @param cell The resolved `cells` granule, from `cuts$granules`.
+#' @param cell The resolved `cell` granule, from `cuts$granules`.
 #' @param trans The time scale's transformation, from `get_transformation()`.
 #' @noRd
 calendar_granule_source <- function(
   cut_params,
   time_scale,
   cell_span,
-  col_times,
   cell,
   trans
 ) {
   list(
     cell_span = cell_span,
-    col_times = col_times,
     cell = cell,
     trans = trans,
     # Maps folded time onto the `[0, 1]` a row's window is drawn in.
@@ -1848,22 +2584,25 @@ calendar_instances <- function(panel_params, granule) {
 
 #' Resolve a granule's instances onto the grid, dropping any with no tile
 #'
-#' Adds each instance's row (`CoordCalendar$piece_rows()`) and drops any
-#' whose row or column falls outside this panel's share of the grid.
+#' Adds each instance's row and column track (`CoordCalendar$piece_tracks()`)
+#' and drops any falling outside the grid.
 #' @param instances A granule's instance table, or `NULL`.
 #' @param ctx Render context, from `calendar_render_context()`; only `layout`
-#'   and `piece_rows` are used.
-#' @returns The table with a `row` column added, or `NULL` if there was
-#'   nothing to place.
+#'   and `tracks` are used.
+#' @returns The table with `row` and `col` columns added, or `NULL` if there
+#'   was nothing to place.
 #' @noRd
 calendar_drawn_instances <- function(instances, ctx) {
   if (is.null(instances)) {
     return(NULL)
   }
-  instances$row <- ctx$piece_rows[instances$piece]
+  instances$row <- ctx$tracks$row[instances$piece]
+  instances$col <- ctx$tracks$col[instances$piece]
   instances <- vctrs::vec_slice(
     instances,
-    instances$row <= length(ctx$layout$row$y) &
+    !is.na(instances$row) &
+      !is.na(instances$col) &
+      instances$row <= length(ctx$layout$row$y) &
       instances$col <= length(ctx$layout$col$x)
   )
   if (nrow(instances) == 0L) {
@@ -1872,91 +2611,15 @@ calendar_drawn_instances <- function(instances, ctx) {
   instances
 }
 
-#' Instances of the `col` granule
-#'
-#' Named by where the column starts, placed at the first row of the grid
-#' and spanning only that row (unlike `block`/`pane`, see
-#' `calendar_group_instances()`).
-#' @param col_times The column cuts in the scale's own time type.
-#' @param pieces The panel's pieces, from `calendar_pieces()`.
-#' @param n_col The number of columns the cuts describe.
-#' @noRd
-calendar_col_instances <- function(col_times, pieces, n_col) {
-  piece <- match(seq_len(n_col), pieces$col)
-  col <- which(!is.na(piece))
-  calendar_row_spanning_instances(
-    time = vctrs::vec_slice(col_times, col),
-    piece = piece[col],
-    pieces = pieces
-  )
-}
-
-#' Instances of a granule that groups rows rather than cutting one
-#'
-#' A `block`/`pane` instance is placed at the row its group starts with and
-#' covers every row through the last of the group (see
-#' `calendar_covered_instances()`, one rect per row for a fill). Named by
-#' the time in the middle of the group, clear of the boundaries it was cut
-#' at.
-#' @param pieces The panel's pieces, from `calendar_pieces()`.
-#' @param starts Which pieces start a group, or `NULL` for a calendar with no
-#'   instances of this granule to place.
-#' @inheritParams calendar_place_instances
-#' @noRd
-calendar_group_instances <- function(pieces, starts, trans) {
-  if (is.null(starts)) {
-    return(NULL)
-  }
-  cuts <- pieces$cuts
-  first <- which(starts)
-  # A group runs until the next starts; the last runs to the calendar's end.
-  last <- c(first[-1L] - 1L, length(starts))
-
-  calendar_row_spanning_instances(
-    time = trans$inverse((cuts[first] + cuts[last + 1L]) / 2),
-    piece = first,
-    pieces = pieces,
-    last_piece = last
-  )
-}
-
-#' Instances spanning the whole of the row they are placed at
-#'
-#' `col`, `block` and `pane` all hold whole rows, so unlike
-#' `calendar_place_instances()` none has a partial extent to compute.
-#' Spanning the whole row (not just the group's own first cell) keeps a
-#' group's label at the same edge wherever in the row it starts.
-#' @param time The native time each instance is named by.
-#' @param piece The piece each instance is placed at.
-#' @param pieces The panel's pieces, from `calendar_pieces()`.
-#' @param last_piece The last piece each instance covers, for a granule that
-#'   holds several rows; the piece it is placed at (so, one row) by default.
-#' @noRd
-calendar_row_spanning_instances <- function(
-  time,
-  piece,
-  pieces,
-  last_piece = piece
-) {
-  vctrs::data_frame(
-    time = time,
-    col = pieces$col[piece],
-    piece = piece,
-    last_piece = last_piece,
-    start = rep(0, length(piece)),
-    end = rep(1, length(piece))
-  )
-}
-
 #' Place instances of one granule into the calendar grid
 #'
-#' Placed by the piece each instance starts in, giving its column, row and
-#' fold offset. Kept where it overlaps the calendar rather than where it
-#' starts inside it, so a first column opening part way through a granule
-#' still gets that granule placed.
+#' Placed by the piece each instance starts in, giving its tile and fold
+#' offset. Kept where it overlaps the calendar rather than where it starts
+#' inside it, so a first column opening part way through a granule still
+#' gets that granule placed.
 #' @param starts,ends The numeric start and end of each instance.
 #' @param pieces The panel's pieces, from `calendar_pieces()`.
-#' @inheritParams calendar_granule_source
+#' @param trans The time scale's transformation, from `get_transformation()`.
 #' @param rescale The time scale's `rescale()`, mapping folded time onto the
 #'   `[0, 1]` the row's window is drawn in.
 #' @noRd
@@ -1976,7 +2639,6 @@ calendar_place_instances <- function(starts, ends, pieces, trans, rescale) {
 
   vctrs::data_frame(
     time = trans$inverse(starts),
-    col = pieces$col[piece],
     piece = piece,
     # Clipped above, so this never reaches past its own row.
     last_piece = piece,
@@ -1985,12 +2647,12 @@ calendar_place_instances <- function(starts, ends, pieces, trans, rescale) {
   )
 }
 
-#' Expand instances onto every row they cover
+#' Expand instances onto every piece they cover
 #'
-#' A `block`/`pane` instance is *placed* at the row its group starts, but
-#' covers every row through the end of the group; a fill needs one rect per
-#' row, so each piece of the group becomes its own instance here, carrying
-#' the group's own time and extent. Instances already one row long (`piece
+#' A coarser layout level's instance is *placed* at the tile its first
+#' piece is in, but covers every piece through its last; a fill needs one
+#' rect per tile, so each piece becomes its own instance here, carrying the
+#' instance's own time and extent. Instances already one piece long (`piece
 #' == last_piece`) pass through untouched.
 #' @param instances A granule's instance table, or `NULL`.
 #' @returns The table with one row per piece covered, or `NULL` if there was
@@ -2268,21 +2930,20 @@ calendar_span <- function(col_cuts, row_cuts) {
 #' Where the calendar closes
 #'
 #' A calendar's last row is a whole row, not one clipped to the data, but
-#' carried only as far as the next boundary of any granule, since a row
+#' carried only as far as the next boundary of any layout level, since a row
 #' running past it would straddle it (see `calendar_pieces()`).
-#' @param col_cuts,row_cuts,pane_cuts,block_cuts Numeric cuts of each granule,
-#'   `NULL` for a granule the calendar does not have.
-#' @param has_col Is `col` set? Without it the last column cut is the end of
-#'   the data rather than a boundary of the calendar's own.
+#' @param top_cuts Numeric cuts of the coarsest level (or the time range).
+#' @param level_cuts Numeric cuts of every layout level, `NULL` for a level
+#'   the calendar does not have.
+#' @param has_top Is there a coarsest level? Without one, the last cut of
+#'   `top_cuts` is the end of the data rather than a boundary of the
+#'   calendar's own.
 #' @returns The numeric time the calendar's last row ends at.
 #' @noRd
-calendar_close <- function(col_cuts, row_cuts, pane_cuts, block_cuts, has_col) {
-  end <- col_cuts[length(col_cuts)]
-  cuts <- c(row_cuts, pane_cuts, block_cuts, if (has_col) col_cuts)
-  tol <- time_tol(
-    end,
-    cut_spacings(col_cuts, row_cuts, pane_cuts, block_cuts)
-  )
+calendar_close <- function(top_cuts, level_cuts = list(), has_top = TRUE) {
+  end <- top_cuts[length(top_cuts)]
+  cuts <- c(unlist(level_cuts, use.names = FALSE), if (has_top) top_cuts)
+  tol <- time_tol(end, inject(cut_spacings(top_cuts, !!!level_cuts)))
   cuts <- cuts[cuts >= end - tol]
   # `min()` on an empty vector returns `Inf` with a warning, which would
   # close the calendar at infinity; falling back to `end` guards against
@@ -2291,57 +2952,6 @@ calendar_close <- function(col_cuts, row_cuts, pane_cuts, block_cuts, has_col) {
     return(end)
   }
   min(cuts)
-}
-
-#' Check that `panes` sits between `rows` and `cols` in coarseness
-#'
-#' Checked on the actual cuts, since only they know how long each granule is
-#' for a given range.
-#' @param pane_cuts,row_cuts,col_cuts Numeric cuts, from `panel_params`.
-#' @param has_col Is `cols` set? An unset `cols` spans the whole time range,
-#'   which no `panes` can be coarser than.
-#' @param is_default Was `panes` left at its default?
-#' @param has_row Are there rows for panes to group? Without (a calendar with
-#'   no `week`), each pane is a row itself.
-#' @returns `TRUE` if the panes can be drawn, `FALSE` if a defaulted `panes`
-#'   does not fit; errors for a user-set `panes` that does not fit.
-#' @noRd
-check_pane_granule <- function(
-  pane_cuts,
-  row_cuts,
-  col_cuts,
-  has_col,
-  is_default = FALSE,
-  has_row = TRUE,
-  call = caller_env()
-) {
-  pane <- diff(pane_cuts)
-  if (has_row && min(pane) <= min(diff(row_cuts))) {
-    if (is_default) {
-      return(FALSE)
-    }
-    cli::cli_abort(
-      c(
-        "{.arg panes} must be coarser than {.arg rows}.",
-        i = "A pane groups whole rows, so it cannot be shorter than one."
-      ),
-      call = call
-    )
-  }
-  if (has_col && max(pane) > max(diff(col_cuts))) {
-    if (is_default) {
-      return(FALSE)
-    }
-    cli::cli_abort(
-      c(
-        "{.arg panes} must not be coarser than {.arg cols}.",
-        i = "Rows restart at the top of every column, so a pane spanning more
-             than a column would never separate any of them."
-      ),
-      call = call
-    )
-  }
-  TRUE
 }
 
 #' Cell gridline positions, as fractions of one row's own window
@@ -2488,13 +3098,14 @@ calendar_rule_grob <- function(
   ))
 }
 
-#' Add the rules separating rows and columns
+#' Add the rules separating rows and columns, and outlining blocks
 #'
 #' Drawn on top of the tiled background, since these rules describe the
-#' grid as a whole. Each row boundary gets exactly one rule from the
-#' coarsest granule it belongs to: none at a `pane` gap, the heavy block
-#' rule at a new `block`, the plain row rule otherwise. Drawn per column so
-#' they stop at column gaps.
+#' grid as a whole. Each boundary between neighbouring tracks gets exactly
+#' one rule, from the coarsest layout level separating them (see
+#' `calendar_grid_geometry()`), drawn in the middle of the gap where there is
+#' one. Row boundaries are drawn per column so they stop at column gaps.
+#' Block outlines step through the grid on top of them.
 #' @param grid The tiled background grob, from `tile_grob_in_grid()`.
 #' @param panel_params Panel params, with the cuts and pieces set by
 #'   `setup_panel_params()`.
@@ -2502,8 +3113,9 @@ calendar_rule_grob <- function(
 #' @noRd
 calendar_add_rules <- function(grid, panel_params, ctx) {
   grobs <- c(
-    calendar_row_rules(panel_params, ctx),
-    calendar_col_rules(ctx)
+    calendar_row_rules(ctx),
+    calendar_col_rules(ctx),
+    calendar_block_rules(panel_params, ctx)
   )
   if (length(grobs) == 0L) {
     return(grid)
@@ -2511,13 +3123,12 @@ calendar_add_rules <- function(grid, panel_params, ctx) {
   inject(grobTree(grid, !!!grobs))
 }
 
-#' The rules between rows, one granule at a time
+#' The rules between rows, one role at a time
 #' @inheritParams calendar_add_rules
-#' @returns A list of grobs, one per granule that has anything to draw.
+#' @returns A list of grobs, one per role that has anything to draw.
 #' @noRd
-calendar_row_rules <- function(panel_params, ctx) {
+calendar_row_rules <- function(ctx) {
   layout <- ctx$layout
-  piece_rows <- ctx$piece_rows
   y <- layout$row$y
   height <- layout$row$height
   n_row <- length(y)
@@ -2526,26 +3137,14 @@ calendar_row_rules <- function(panel_params, ctx) {
     return(list())
   }
   boundary <- seq_len(n_row - 1L)
-
-  # Which granule owns each boundary of each column, as an integer code
-  # into `calendar_granules` for a faster dispatch below. A boundary with a
-  # gap already open belongs to `pane`, in every column at once since panes
-  # align across the grid.
-  row_code <- match("row", calendar_granules)
-  block_code <- match("block", calendar_granules)
-  pane_code <- match("pane", calendar_granules)
-  granule <- matrix(row_code, nrow = n_row - 1L, ncol = n_col)
-  block_start <- panel_params$pieces$block_start
-  if (!is.null(block_start) && any(block_start)) {
-    rows <- piece_rows[block_start]
-    cols <- panel_params$pieces$col[block_start]
-    # A block at the first row has no boundary above to be ruled at.
-    keep <- rows > 1L & rows <= n_row & cols <= n_col
-    granule[cbind(rows[keep] - 1L, cols[keep])] <- block_code
-  }
+  # The role owning each boundary, the same in every column since every
+  # column shares the grid's slots.
+  owner <- matrix(
+    ctx$geometry$across$owner,
+    nrow = n_row - 1L,
+    ncol = n_col
+  )
   gap <- y[boundary] - (y[boundary + 1L] + height[boundary + 1L])
-  granule[gap > NPC_TOL, ] <- pane_code
-
   at <- ifelse(
     gap > NPC_TOL,
     (y[boundary] + y[boundary + 1L] + height[boundary + 1L]) / 2,
@@ -2553,13 +3152,12 @@ calendar_row_rules <- function(panel_params, ctx) {
   )
 
   grobs <- list()
-  for (code in unique(as.vector(granule))) {
-    g <- calendar_granules[code]
-    el <- calendar_element(ctx$theme, g, "line")
+  for (role in unique(as.vector(owner))) {
+    el <- calendar_element(ctx$theme, role, "line")
     if (is.null(el)) {
       next
     }
-    at_g <- which(granule == code, arr.ind = TRUE)
+    at_g <- which(owner == role, arr.ind = TRUE)
     grobs <- c(
       grobs,
       list(calendar_rule_grob(
@@ -2569,7 +3167,7 @@ calendar_row_rules <- function(panel_params, ctx) {
         at = at[at_g[, 1L]],
         horizontal = TRUE,
         transpose = ctx$transpose$point,
-        granule = g
+        granule = role
       ))
     )
   }
@@ -2608,6 +3206,120 @@ calendar_col_rules <- function(ctx) {
   ))
 }
 
+#' The stepped rules outlining each block
+#'
+#' A block boundary at time `t`, a fraction `f` of the way through the tile
+#' it falls in, is drawn as a staircase: along the edge shared with the
+#' previous row from `f` onwards, across its own row at `f`, and along the
+#' edge shared with the next row up to `f`. An edge is only drawn where the
+#' neighbouring piece in time is the adjacent tile across it (same column,
+#' no gap), and only over the part of the edge both pieces actually fill,
+#' so a boundary falling at a layout boundary leaves no rule along empty
+#' tile space.
+#' @inheritParams calendar_add_rules
+#' @returns A list holding the grob, or an empty list.
+#' @noRd
+calendar_block_rules <- function(panel_params, ctx) {
+  el <- calendar_element(ctx$theme, "block", "line")
+  if (is.null(el)) {
+    return(list())
+  }
+  blocks <- calendar_instances(panel_params, "block")
+  if (is.null(blocks) || !any(blocks$boundary)) {
+    return(list())
+  }
+  pieces <- panel_params$pieces
+  n_piece <- length(pieces$cuts) - 1L
+  spans <- calendar_piece_spans(pieces, panel_params$granule_source$rescale)
+  row <- ctx$tracks$row
+  col <- ctx$tracks$col
+  layout <- ctx$layout
+  n_row <- length(layout$row$y)
+  gap <- ctx$geometry$across$gap
+  # Is piece `q` the tile directly before (`side = -1`) or after (`+1`)
+  # piece `p` across the time axis, with nothing between them?
+  adjacent <- function(p, q, side) {
+    if (q < 1L || q > n_piece) {
+      return(FALSE)
+    }
+    if (col[q] != col[p] || row[q] != row[p] + side) {
+      return(FALSE)
+    }
+    b <- min(row[p], row[q])
+    b >= 1L && b <= length(gap) && abs(gap[b]) < NPC_TOL
+  }
+  tol <- 1e-9
+  # The edge nearer the previous row: the top of a tile, or its left side
+  # once flipped (see `calendar_transposition()`).
+  prev_side <- if (ctx$flipped) 0 else 1
+  next_side <- 1 - prev_side
+
+  paths <- list()
+  for (i in which(blocks$boundary)) {
+    p <- blocks$piece[i]
+    if (is.na(row[p]) || row[p] > n_row || col[p] > length(layout$col$x)) {
+      next
+    }
+    f <- blocks$start[i]
+    # Each segment as along/across fractions of the tile, in order.
+    segs <- list()
+    if (adjacent(p, p - 1L, -1L)) {
+      lo <- max(f, spans$from[p - 1L])
+      hi <- min(spans$to[p], spans$to[p - 1L])
+      if (hi > lo + tol) {
+        segs <- c(segs, list(c(hi, prev_side, lo, prev_side)))
+      }
+    }
+    if (f > spans$from[p] + tol) {
+      segs <- c(segs, list(c(f, prev_side, f, next_side)))
+    }
+    if (adjacent(p, p + 1L, 1L)) {
+      lo <- max(spans$from[p], spans$from[p + 1L])
+      hi <- min(f, spans$to[p + 1L])
+      if (hi > lo + tol) {
+        segs <- c(segs, list(c(hi, next_side, lo, next_side)))
+      }
+    }
+    if (length(segs) == 0L) {
+      next
+    }
+    # Joined into one path where segments meet, so the corners are drawn
+    # as corners rather than as two butted line ends.
+    path <- matrix(segs[[1L]][1:2], ncol = 2L)
+    for (s in segs) {
+      if (max(abs(path[nrow(path), ] - s[1:2])) > tol) {
+        paths <- c(paths, list(list(path = path, p = p)))
+        path <- matrix(s[1:2], ncol = 2L)
+      }
+      path <- rbind(path, s[3:4])
+    }
+    paths <- c(paths, list(list(path = path, p = p)))
+  }
+  if (length(paths) == 0L) {
+    return(list())
+  }
+
+  points <- lapply(paths, function(x) {
+    p <- x$p
+    ctx$transpose$at(
+      along = layout$col$x[col[p]],
+      across = layout$row$y[row[p]],
+      along_extent = layout$col$width[col[p]],
+      across_extent = layout$row$height[row[p]],
+      along_at = x$path[, 1L],
+      across_at = x$path[, 2L]
+    )
+  })
+  grob <- ggplot2::element_grob(
+    el,
+    x = unlist(lapply(points, `[[`, "x")),
+    y = unlist(lapply(points, `[[`, "y")),
+    id.lengths = vapply(paths, function(x) nrow(x$path), integer(1))
+  )
+  grob$name <- calendar_element_name("block", "line")
+  list(grob)
+}
+
 # labels ----------------------------------------------------------------
 
 #' Label every granule instance the coord asks for
@@ -2628,6 +3340,10 @@ calendar_label_grobs <- function(granule_instances, formats, ctx) {
     el <- calendar_element(ctx$theme, granule, "text")
     if (is.null(el)) {
       next
+    }
+    # A block is labelled once, in its first segment.
+    if (!is.null(instances$first)) {
+      instances <- vctrs::vec_slice(instances, instances$first)
     }
     instances <- calendar_drawn_instances(instances, ctx)
     if (is.null(instances)) {
