@@ -9,6 +9,11 @@ Using graphics functions from {feasts} or {fabletools} without `library(ggtime)`
 
 ## Improvements
 
+* `coord_calendar()`'s rows of Gregorian and civil time are now ISO weeks,
+  starting on Monday, instead of blocks of seven days starting on Thursday.
+  `week` can also be typed (e.g. `rows = week(1L)`). Other calendars without a
+  `week` have no rows by default.
+
 * `autoplot.tbl_cf()` now draws intervals at `level` when the correlations are
   distributions (e.g. from the `uncertainty` argument of `feasts::ACF()`),
   with estimates taken from the `.estimate` column and coloured by whether the

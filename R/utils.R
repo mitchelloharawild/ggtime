@@ -201,7 +201,7 @@ eval_granule <- function(quo, calendar, arg = "x", call = caller_env()) {
 #' calendar's granule -- but unlike `cells`/`blocks`/`panes`, which every
 #' calendar in the Granule hierarchy either supports outright or can ignore
 #' (`NULL`), `week`/`quarter` are granules some calendars simply don't have
-#' (`cal_gregorian` has no `week`, `cal_sym454` has no `quarter`). Left alone,
+#' (a custom calendar may have no `week`, `cal_sym454` has no `quarter`). Left alone,
 #' `eval_granule()` would error on those the same way it does for a granule
 #' the user explicitly asked for by a name their axis's calendar doesn't
 #' define -- appropriate for the latter, but not for a default nobody typed.
@@ -225,7 +225,7 @@ eval_granule <- function(quo, calendar, arg = "x", call = caller_env()) {
 #' @param unit The bare granule name the default names (e.g. `"week"`),
 #'   checked against `names(calendar)`.
 #' @param fallback A quosure to resolve instead when `is_default` is `TRUE`
-#'   and `calendar` has no `unit` granule (e.g. `quo(day(7L))`).
+#'   and `calendar` has no `unit` granule (e.g. `quo(month(3L))`).
 #' @inheritParams eval_granule
 #' @returns As `eval_granule()`.
 #' @noRd

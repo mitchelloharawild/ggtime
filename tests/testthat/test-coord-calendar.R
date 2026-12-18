@@ -1599,6 +1599,11 @@ sym454_data <- function() {
   )
 }
 
+# Gregorian units under another name: a calendar which has not opted in to weeks
+weekless_calendar <- function() {
+  mixtime::new_calendar(inherit = mixtime::cal_gregorian, name = "cal_weekless")
+}
+
 #' The granules a built calendar resolved for one of its panels
 #'
 #' The resolved granules are per-panel state rather than input, so they travel
@@ -1631,7 +1636,7 @@ test_that("a bare granule token resolves against the axis's own calendar", {
   )
   granules <- built_granules(built)
   expect_equal(granules$cells, mixtime::cal_gregorian$day(1L))
-  expect_equal(granules$rows, mixtime::cal_gregorian$day(7L))
+  expect_equal(granules$rows, mixtime::cal_isoweek$week(1L))
   expect_equal(granules$panes, mixtime::cal_gregorian$month(1L))
   expect_equal(granules$cols, mixtime::cal_gregorian$quarter(1L))
 
@@ -1683,7 +1688,7 @@ test_that("a defaulted rows/cols falls back when the calendar lacks the granule"
   granules <- built_granules(built)
   expect_equal(granules$cols, mixtime::cal_sym454$month(3L))
   # `week` *is* one of `cal_sym454`'s own granules, so the default `rows`
-  # resolves directly to it rather than falling back to `day(7L)`.
+  # resolves directly to it.
   expect_equal(granules$rows, mixtime::cal_sym454$week(1L))
 })
 
@@ -1691,12 +1696,15 @@ test_that("a granule token missing from the calendar errors with a hint", {
   # The fallback above only applies to a defaulted `rows`/`cols` -- a granule
   # the user asked for by name still errors when their axis's calendar
   # cannot resolve it, exactly as any other unresolvable granule does.
-  # `cal_gregorian` has no `week` granule, and `cal_sym454` (see
-  # `sym454_data()`) has no `quarter` granule.
+  # `cal_sym454` (see `sym454_data()`) has no `quarter` granule, and a custom
+  # calendar which defines no `week` doesn't gain one.
+  scale <- scale_x_mixtime()
+  scale$time_chronon <- weekless_calendar()$day(1L)
   expect_error(
     ggplot_build(
       ggplot(calendar_data(), aes(x = time, y = value)) +
         geom_line() +
+        scale +
         coord_calendar(rows = week(1L))
     ),
     "no.*week.*granule"
@@ -1710,6 +1718,37 @@ test_that("a granule token missing from the calendar errors with a hint", {
     )),
     "no.*quarter.*granule"
   )
+})
+
+test_that("typed and defaulted week rows are ISO weeks for Gregorian time", {
+  p <- ggplot(calendar_data(), aes(x = time, y = value)) + geom_line()
+  iso <- mixtime::cal_isoweek$week(1L)
+
+  typed <- ggplot_build(p + coord_calendar(rows = week(1L)))
+  expect_equal(built_granules(typed)$rows, iso)
+
+  # Civil time has no months, so only the week itself is resolvable
+  expect_equal(
+    eval_granule(quo(week(1L)), calendar_add_week(mixtime::cal_time_civil)),
+    iso
+  )
+})
+
+test_that("a calendar without weeks has no rows by default", {
+  scale <- scale_x_mixtime()
+  scale$time_chronon <- weekless_calendar()$day(1L)
+  built <- ggplot_build(
+    ggplot(calendar_data(), aes(x = time, y = value)) +
+      geom_line() +
+      scale +
+      coord_calendar()
+  )
+  granules <- built_granules(built)
+  expect_null(granules$rows)
+  expect_s3_class(granules$panes, "mixtime::tu_month")
+
+  # The month panes are kept, and each forms a row
+  expect_true(length(built$layout$panel_params[[1]]$pane_cuts) > 0)
 })
 
 test_that("coord_calendar rejects spacing that is not a fraction", {
@@ -2350,7 +2389,7 @@ test_granule_specs <- function(
       quo = rows,
       is_default = TRUE,
       unit = "week",
-      fallback = quo(day(7L))
+      fallback = quo(NULL)
     ),
     blocks = list(quo = blocks),
     panes = list(quo = panes, default = quo(month(1L))),
@@ -2379,15 +2418,13 @@ test_that("granules resolve against the calendar they are handed", {
   greg <- calendar_resolve_granules(specs, mixtime::cal_gregorian)
   sym454 <- calendar_resolve_granules(specs, mixtime::cal_sym454)
 
-  # `cal_gregorian` has no `week` of its own, so the defaulted `rows` falls
-  # back to a seven-day duration; `cal_sym454` defines both `week` and `month`
-  # itself.
-  expect_equal(greg$rows, mixtime::cal_gregorian$day(7L))
+  # `cal_gregorian` has no `week` of its own, so takes the ISO week;
+  # `cal_sym454` defines both `week` and `month` itself.
+  expect_equal(greg$rows, mixtime::cal_isoweek$week(1L))
   expect_equal(sym454$rows, mixtime::cal_sym454$week(1L))
   expect_equal(greg$panes, mixtime::cal_gregorian$month(1L))
   expect_s3_class(sym454$panes, "mixtime::tu_sym454_month")
   expect_false(identical(greg$panes, sym454$panes))
-  expect_false(identical(greg$rows, sym454$rows))
   # Resolving again gives the first answer back, unaffected by the second.
   expect_equal(calendar_resolve_granules(specs, mixtime::cal_gregorian), greg)
 
@@ -2529,8 +2566,8 @@ test_that("each panel's cyclical scale labels its own granule", {
     x = list(limits = as.numeric(as.Date(c("2025-01-01", "2025-04-01"))))
   )
   # Two panels whose axes use different calendars, so their `rows` granules
-  # differ: `cal_gregorian` has no `week` of its own and falls back to a
-  # seven-day duration, while `cal_sym454` defines one.
+  # differ: `cal_gregorian` takes the ISO week, while this `cal_sym454` axis
+  # is laid out with its own `week`.
   gregorian <- ggplot2::scale_x_date()
   sym454 <- scale_x_mixtime()
   sym454$time_chronon <- mixtime::cal_sym454$day(1L)
@@ -2540,7 +2577,7 @@ test_that("each panel's cyclical scale labels its own granule", {
     function(scale) coord$compute_cuts(uncut, trans, scale, NULL)
   )
 
-  expect_equal(cuts[[1]]$granules$rows, mixtime::cal_gregorian$day(7L))
+  expect_equal(cuts[[1]]$granules$rows, mixtime::cal_isoweek$week(1L))
   expect_equal(cuts[[2]]$granules$rows, mixtime::cal_sym454$week(1L))
 
   # Asked after both panels have been cut, each still answers with its own.
@@ -2551,9 +2588,8 @@ test_that("each panel's cyclical scale labels its own granule", {
     coord$loop_granule(cuts[[2]])
   ))
 
-  # And so does the scale each panel is labelled with: a Gregorian axis falls
-  # back to a seven-day duration, whose positions are numbered, while
-  # `cal_sym454`'s own week names its days.
+  # And so does the scale each panel is labelled with, by the days of its own
+  # week.
   days <- as.Date("2025-01-01") + 0:6
   labels <- lapply(
     cuts,
@@ -2567,7 +2603,6 @@ test_that("each panel's cyclical scale labels its own granule", {
     labels[[2]],
     time_labels_at(days, cycle = cuts[[2]]$granules$rows)
   )
-  expect_false(identical(labels[[1]], labels[[2]]))
 })
 
 test_that("the time axis is broken at every cell of a row", {

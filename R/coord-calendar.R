@@ -21,7 +21,10 @@ utils::globalVariables(c("day", "week", "month", "quarter"))
 #'   * `NULL`: a single row spanning the whole column
 #'   * a granule or duration, e.g. `mixtime::days(7L)`
 #'
-#'   Defaults to `week(1L)`, or `day(7L)` if the calendar has no `week`.
+#'   Defaults to `week(1L)`: the calendar's own `week` if it has one, and the
+#'   ISO week (Monday to Sunday) for Gregorian and civil time, typed or
+#'   defaulted. Other calendars without a `week` have no rows by default, so
+#'   each pane is a single row.
 #' @param blocks Size of a calendar block: rows are grouped and marked with a
 #'   thicker gridline where each block starts.
 #'   * `NULL` (default): no blocks
@@ -404,7 +407,7 @@ CoordCalendar <- function(coord) {
           quo = self$rows_quo,
           is_default = self$rows_missing,
           unit = "week",
-          fallback = quo(day(7L))
+          fallback = quo(NULL)
         ),
         blocks = list(quo = self$blocks_quo),
         panes = list(quo = self$panes_quo, default = quo(month(1L))),
@@ -677,6 +680,25 @@ time_scale_calendar <- function(scale) {
   }
 }
 
+#' The granules a calendar's bare names resolve to
+#'
+#' Gregorian and civil time define no `week`, but are conventionally laid out
+#' in ISO weeks, so `week` names that granule for them. Other calendars opt in
+#' by defining their own `week`.
+#' @param calendar An `mt_calendar`.
+#' @returns `calendar`, or a list of its time units with `week` added.
+#' @noRd
+calendar_add_week <- function(calendar) {
+  iso <- identical(calendar, mixtime::cal_gregorian) ||
+    identical(calendar, mixtime::cal_time_civil)
+  if (!iso) {
+    return(calendar)
+  }
+  units <- lapply(rlang::set_names(names(calendar)), function(x) calendar[[x]])
+  units$week <- mixtime::cal_isoweek$week
+  units
+}
+
 #' Resolve a calendar's granule arguments against one calendar
 #' @param specs One entry per granule argument, from
 #'   `CoordCalendar$granule_specs()`: `quo` plus a defaulting policy.
@@ -688,7 +710,8 @@ time_scale_calendar <- function(scale) {
 #'   explicitly to a granule resolving the same as it?
 #' @noRd
 calendar_resolve_granules <- function(specs, calendar, call = caller_env()) {
-  granules <- list(pane_default = FALSE)
+  calendar <- calendar_add_week(calendar)
+  granules <- list(pane_default = FALSE, panes_are_rows = FALSE)
   for (arg in names(specs)) {
     spec <- specs[[arg]]
     resolved <- if (is.null(spec$unit)) {
@@ -706,6 +729,10 @@ calendar_resolve_granules <- function(specs, calendar, call = caller_env()) {
     }
     # `granules[[arg]] <- NULL` would drop the entry, not record `NULL`.
     granules[arg] <- list(resolved)
+    # A calendar without weeks has no default rows, so its panes form them.
+    if (arg == "rows" && isTRUE(spec$is_default) && is.null(resolved)) {
+      granules$panes_are_rows <- TRUE
+    }
     if (!is.null(spec$default)) {
       granules$pane_default <- identical(
         resolved,
@@ -810,6 +837,7 @@ calendar_panel_cuts <- function(
       cut_params$col_cuts,
       !is.null(granules$cols),
       is_default = granules$pane_default,
+      has_row = !granules$panes_are_rows,
       call = call
     )
     # A defaulted `panes` that does not fit is dropped.
@@ -2273,6 +2301,8 @@ calendar_close <- function(col_cuts, row_cuts, pane_cuts, block_cuts, has_col) {
 #' @param has_col Is `cols` set? An unset `cols` spans the whole time range,
 #'   which no `panes` can be coarser than.
 #' @param is_default Was `panes` left at its default?
+#' @param has_row Are there rows for panes to group? Without (a calendar with
+#'   no `week`), each pane is a row itself.
 #' @returns `TRUE` if the panes can be drawn, `FALSE` if a defaulted `panes`
 #'   does not fit; errors for a user-set `panes` that does not fit.
 #' @noRd
@@ -2282,10 +2312,11 @@ check_pane_granule <- function(
   col_cuts,
   has_col,
   is_default = FALSE,
+  has_row = TRUE,
   call = caller_env()
 ) {
   pane <- diff(pane_cuts)
-  if (min(pane) <= min(diff(row_cuts))) {
+  if (has_row && min(pane) <= min(diff(row_cuts))) {
     if (is_default) {
       return(FALSE)
     }

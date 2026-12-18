@@ -44,7 +44,10 @@ calendar-specific name.
 \item a granule or duration, e.g. \code{mixtime::days(7L)}
 }
 
-Defaults to \code{week(1L)}, or \code{day(7L)} if the calendar has no \code{week}.}
+Defaults to \code{week(1L)}: the calendar's own \code{week} if it has one, and the
+ISO week (Monday to Sunday) for Gregorian and civil time, typed or
+defaulted. Other calendars without a \code{week} have no rows by default, so
+each pane is a single row.}
 
 \item{blocks}{Size of a calendar block: rows are grouped and marked with a
 thicker gridline where each block starts.
