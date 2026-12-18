@@ -109,7 +109,10 @@ governs the cell labels and the only gridline drawn along the time axis.</p><ul>
 <dd><p>Size of a calendar row: <code><a href="coord_loop.html">coord_loop()</a></code>'s <code>time_loops</code> under a
 calendar-specific name.</p><ul><li><p><code>NULL</code>: a single row spanning the whole column</p></li>
 <li><p>a granule or duration, e.g. <code>mixtime::days(7L)</code></p></li>
-</ul><p>Defaults to <code>week(1L)</code>, or <code>day(7L)</code> if the calendar has no <code>week</code>.</p></dd>
+</ul><p>Defaults to <code>week(1L)</code>: the calendar's own <code>week</code> if it has one, and the
+ISO week (Monday to Sunday) for Gregorian and civil time, typed or
+defaulted. Other calendars without a <code>week</code> have no rows by default, so
+each pane is a single row.</p></dd>
 
 
 <dt id="arg-blocks">blocks<a class="anchor" aria-label="anchor" href="#arg-blocks"></a></dt>
