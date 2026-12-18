@@ -1039,6 +1039,10 @@ ScaleContinuousMixtime <- ggproto(
 
   # The granule that labels name, `NULL` for the scale's common chronon.
   label_granule = function(self, breaks = self$get_breaks()) {
+    # Set by `as_cyclical_scale()`, whose labels name each division of the cycle.
+    if (!is.null(self$time_label_granule)) {
+      return(self$time_label_granule)
+    }
     granule <- self$time_breaks
     if (!is_waiver(granule) && !is.null(granule)) {
       return(granule)

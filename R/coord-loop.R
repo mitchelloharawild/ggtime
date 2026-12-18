@@ -495,6 +495,11 @@ as_cyclical_scale <- function(scale, time_loops, divisions = NULL, align = 0) {
     fields$labels <- function(x) {
       time_labels_at(x, chronon = granule, cycle = cycle)
     }
+    # Each label names a whole division (e.g. a day), so `guide_axis_mixtime()`
+    # brackets it, rather than the first chronon (e.g. hour) of the division.
+    if (divide) {
+      fields$time_label_granule <- divisions
+    }
   }
 
   # A child, not a mutation: the view scale formats labels at draw time,

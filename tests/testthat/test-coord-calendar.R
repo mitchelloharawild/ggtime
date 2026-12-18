@@ -2703,3 +2703,18 @@ test_that("the calendar's breaks give way to the scale's own", {
     "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
   )
 })
+
+test_that("day-of-week axis labels name whole days for the guide to bracket", {
+  hours <- mixtime::datetime(
+    as.POSIXct("2015-01-05", tz = "UTC") + 3600 * (0:(24 * 14 - 1))
+  )
+  p <- ggplot2::ggplot(
+    data.frame(Time = hours, y = seq_along(hours)),
+    ggplot2::aes(Time, y)
+  ) +
+    ggplot2::geom_line() +
+    coord_calendar(cols = NULL)
+  view <- ggplot2::ggplot_build(p)$layout$panel_params[[1]]$x
+  granule <- view$scale$label_granule(view$get_breaks())
+  expect_s3_class(granule, "mixtime::tu_day")
+})
